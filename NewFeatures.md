@@ -40,14 +40,48 @@ Any additional information.
 ```markdown
 ### [FEAT-002] Remove excess popups
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Priority:** P2
+- **Component/Area:** `js/events/eventHandlers.js`, `js/analysis/analysisUI.js`, `js/ui/fileInfo.js`, `index.html`
 
 #### Summary
-There are way too many popups e.g. when cropping
+There are way too many popups e.g. when cropping. Replace blocking `alert()` dialogs with a non-blocking status line that disappears after a timeout.
 
 #### Detailed Description
-Remove popups if they are not necessary.
+Remove popups if they are not necessary. Informational and non-critical messages are shown in a status line instead, which fades out automatically after a timeout. Only real load errors and the destructive-action confirmation stay as dialogs.
+
+Current inventory (11 `alert()` calls, 1 `confirm()`, no `prompt()`):
+
+| Where | Message | Decision |
+|---|---|---|
+| `eventHandlers.js` crop handler | Crop success summary | Status line |
+| `eventHandlers.js` undo handler | "Successfully restored original GPX files" | Status line |
+| `eventHandlers.js` crop handler | Crop refused (no lines set / no files) | Status line |
+| `eventHandlers.js` undo handler | "No backup available to restore" | Status line (nearly unreachable: the Undo button is hidden without a backup) |
+| `eventHandlers.js` file load | GPX parse error, non-GPX file | Keep as `alert`, but batch into one message per load instead of one per file |
+| `eventHandlers.js` clear lines | Confirm before clearing both lines | Keep (guards a destructive action) |
+| `eventHandlers.js` `startPlayback` | No visible tracks for playback | Status line |
+| `analysisUI.js` `showAnalysisError` | Analysis error (fewer than two tracks) | Status line (also resolves BUG-014) |
+| `fileInfo.js` | "File not found", "No track data available" | Status line |
+
+The lap/file info modal in `fileInfo.js` is a panel, not a popup, and stays.
+
+#### Technical Considerations
+- Add one status element to `index.html` and a small `showStatus(message, type)` helper (for example in `js/ui/`) that sets the text, applies an info/warning/error style, and clears it after a timeout. A new message replaces the current one and restarts the timer.
+- Messages are text, not HTML: set `textContent` (see BUG-004) since they can contain file names.
+- Use a longer timeout, or keep the message until dismissed, for errors and for the crop summary. The crop summary lists files dropped because they do not intersect the lines, and that information should not vanish in a couple of seconds.
+- Wording issue to settle while touching the crop message: it says non-intersecting files were "hidden", but `cropAllGpxFiles` removes them from the file list and only Undo restores them. Either fix the wording or change the behavior to actually hide them.
+- Add `role="status"` / `aria-live="polite"` so screen readers announce the messages.
+
+#### Alternatives Considered (optional)
+- Removing the crop and undo messages entirely: rejected because the crop summary carries information about dropped files that would otherwise be lost silently.
+- A persistent message log or toast stack: more UI than the problem needs.
+
+#### Related Issues
+BUG-014 (repeated analysis alerts on auto-refresh), BUG-004 (escape file names in messages), FEAT-012 (prefers hover tooltips over new popups).
+
+#### Notes
+Decision: use a status line that disappears after a timeout (chosen over removing the messages or keeping dialogs).
 
 ```
 
@@ -56,9 +90,9 @@ Remove popups if they are not necessary.
 ```markdown
 ### [FEAT-003] Remove the legacy monolithic `script.js` and unused Leaflet.draw
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Priority:** P3
-- **Component/Area:** `script.js`, `index.html`
+- **Component/Area:** `script.js`, `index.html`, `README.md`, `CONTRIBUTING.md`
 
 #### Summary
 `index.html` still references the Leaflet.draw CSS/JS (nothing uses it) and keeps a commented-out `<script src="script.js">`, while `script.js` remains a full duplicate of the old monolithic app.
@@ -67,10 +101,20 @@ Remove popups if they are not necessary.
 Delete `script.js`, remove the Leaflet.draw `<link>`/`<script>` includes, and remove the commented-out legacy script tag. This reduces download size, removes a large maintenance/duplication hazard, and prevents future edits landing in the wrong file.
 
 #### Technical Considerations
-Verify no code depends on `L.Draw`/`L.Control.Draw` before removing the plugin. The modular `js/` implementation is the only active entry point via `main.js`.
+Verified during triage: no code uses `L.Draw`, `L.Control.Draw`, `L.Edit` or `leaflet-draw` CSS classes (in `js/`, `main.js`, `styles.css`, `index.html` or `script.js`); line drawing is implemented by hand in `js/map/lineManager.js`. The modular `js/` implementation is the only active entry point via `main.js`, and `index.html` has the `script.js` tag commented out.
+
+`script.js` is still being edited (recent commits touch it), so the duplication hazard is real. It has 3,406 lines and 68 top-level functions; 13 have no same-named counterpart in `js/` and look like renames (for example `toggleGpxFile` -> `toggleGpxFileVisibility`, `showAnalysis` -> `showAnalysisPanel`). This was matched by name only, so skim those 13 before deleting to confirm nothing unique is lost. Git history keeps the old file.
+
+Steps:
+1. Delete `script.js`.
+2. In `index.html`, remove the Leaflet.draw `<link>` and `<script>`, their two comment lines, and the commented-out `script.js` tag.
+3. Update the docs that call `script.js` "reference only": `README.md` (development notes) and `CONTRIBUTING.md` (contribution steps).
+4. Smoke test in a browser: map loads, line drawing, crop/undo, playback, analysis.
+
+Nothing else references `script.js` (no package.json, CI or other HTML). Effort is small and risk is low.
 
 #### Related Issues
-None
+None. Removing `script.js` also removes the "which file?" ambiguity that came up while fixing BUG-004 to BUG-008.
 ```
 
 ```markdown
