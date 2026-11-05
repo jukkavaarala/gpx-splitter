@@ -201,34 +201,6 @@ Ignore the event when `e.target` is an `input`, `select`, `textarea`, `button`, 
 None
 ```
 
-```markdown
-### [BUG-013] Map view resets on every UI refresh
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P3
-- **Component/Area:** `js/events/eventHandlers.js` (`refreshUI`)
-- **Environment:** All browsers
-
-#### Description
-`refreshUI` calls `map.fitBounds` on every invocation. Actions that trigger a refresh (toggling visibility, changing baseline, adding/removing files) therefore override the user's pan/zoom and unexpectedly zoom out.
-
-#### Steps to Reproduce
-1. Load tracks, then zoom in to an area of interest.
-2. Toggle a track's visibility or set a baseline.
-
-#### Expected Behavior
-The map view is preserved unless the user asks to fit bounds.
-
-#### Actual Behavior
-The map jumps back to all-track bounds.
-
-#### Proposed Fix
-Only fit bounds when the visible file set actually changes, or add an explicit "Fit tracks" action and stop auto-fitting.
-
-#### Related Issues
-None
-```
 
 ```markdown
 ### [BUG-014] Repeated analysis error alerts on auto-refresh
@@ -500,6 +472,37 @@ Track the mapping from original file IDs to cropped lap files and remap the base
 
 #### Resolution
 `js/gpx/cropper.js` now carries the baseline selection across crop and undo. On crop, the baseline is remapped to the lap file created from the same source file and track (the selected lap, or the first lap when a whole file was the baseline), and cleared when that track produced no lap. Each cropped file records its source file and track, so on undo the baseline is pointed back at the restored original file, or cleared if it has no counterpart.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-013] Map view resets on every UI refresh
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P3
+- **Component/Area:** `js/events/eventHandlers.js` (`refreshUI`)
+- **Environment:** All browsers
+
+#### Description
+`refreshUI` calls `map.fitBounds` on every invocation. Actions that trigger a refresh (toggling visibility, changing baseline, adding/removing files) therefore override the user's pan/zoom and unexpectedly zoom out.
+
+#### Steps to Reproduce
+1. Load tracks, then zoom in to an area of interest.
+2. Toggle a track's visibility or set a baseline.
+
+#### Expected Behavior
+The map view is preserved unless the user asks to fit bounds.
+
+#### Actual Behavior
+The map jumps back to all-track bounds.
+
+#### Proposed Fix
+Only fit bounds when the visible file set actually changes, or add an explicit "Fit tracks" action and stop auto-fitting.
+
+#### Resolution
+`refreshUI` now fits track bounds only once after the first visible tracks load. The new **Fit Tracks** control explicitly reframes all visible tracks; baseline, visibility, and other UI refreshes preserve the current map view.
 
 #### Related Issues
 None

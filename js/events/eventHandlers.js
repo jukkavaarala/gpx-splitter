@@ -27,6 +27,7 @@ let map, lineManager, playbackLayer;
 let currentAnalysisChart = null;
 let isUpdatingAnalysis = false;
 let playbackMetrics = null;
+let hasFittedInitialTrackBounds = false;
 
 function startPlaybackMetrics(tracks) {
     playbackMetrics = {
@@ -77,10 +78,23 @@ export function initializeEventHandlers(mapInstance, lineManagerInstance, playba
     setupLineDrawingHandlers();
     setupCropHandlers();
     setupFileListHandlers();
+    setupMapHandlers();
     setupHelpHandlers();
     setupPlaybackHandlers();
     setupAnalysisHandlers();
     setupKeyboardHandlers();
+}
+
+function setupMapHandlers() {
+    document.getElementById('fitTracks')?.addEventListener('click', fitVisibleTracks);
+}
+
+function fitVisibleTracks() {
+    const bounds = getVisibleBounds();
+    if (bounds.length === 0) return;
+
+    map.fitBounds(L.latLngBounds(bounds), { padding: [20, 20] });
+    hasFittedInitialTrackBounds = true;
 }
 
 /**
@@ -830,10 +844,7 @@ function refreshUI() {
         onRemoveFile: window.handleRemoveFile
     }, baseline.fileId, baseline.lapNumber);
     
-    const bounds = getVisibleBounds();
-    if (bounds.length > 0) {
-        map.fitBounds(L.latLngBounds(bounds), { padding: [20, 20] });
-    }
+    if (!hasFittedInitialTrackBounds) fitVisibleTracks();
 
     if (!isUpdatingAnalysis && !document.getElementById('analysisControls')?.classList.contains('hidden')) {
         updateTrackAnalysis();

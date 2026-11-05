@@ -26,7 +26,7 @@ No installation required - just open the link and start analyzing your GPX track
 - **Track rendering:** All loaded tracks, routes, and waypoints drawn on the map
 - **Custom map controls:** Side-by-side zoom and layer controls
 - **Scale indicator:** Metric scale display for distance reference
-- **Auto-zoom:** Automatically fits map bounds to show all visible tracks
+- **Map fitting:** Automatically fits tracks after their first load; use **Fit Tracks** to frame all visible tracks without losing your chosen view during other UI refreshes
 - **Track popups:** Click any track, route, or waypoint for details
 
 ### 🏁 **Start/Finish Line Management**

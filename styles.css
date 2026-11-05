@@ -185,6 +185,20 @@ body {
     border-color: #0e7490;
 }
 
+.map-control-btn.fit-tracks-btn::before {
+    content: '⌖';
+}
+
+.map-control-btn.fit-tracks-btn {
+    background: #0f766e;
+    border-color: #0f766e;
+}
+
+.map-control-btn.fit-tracks-btn:hover {
+    background: #115e59;
+    border-color: #115e59;
+}
+
 .control-btn:hover {
     background: #f0f0f0;
     border-color: #999;
