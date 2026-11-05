@@ -328,6 +328,26 @@ Today every track is drawn as a single solid colour. When track analysis is avai
 - **Scale choice is a UX decision:** a fixed shared scale keeps tracks comparable, while a per-session auto scale makes small pace differences visible. Consider offering both.
 ```
 
+```markdown
+### [FEAT-013] Move Fit Tracks into the Edit Tracks panel
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `index.html`, `js/events/eventHandlers.js`, `styles.css`
+
+#### Summary
+Move the **Fit Tracks** action from the main toolbar into the **Edit Tracks** panel.
+
+#### Detailed Description
+Keep Fit Tracks available as an explicit action for framing all visible tracks, but place its button inside the Edit Tracks panel and remove the separate toolbar button. Preserve the current map-view behavior: routine UI refreshes must not reset pan or zoom.
+
+#### Technical Considerations
+Wire the panel button to the existing fit-visible-tracks action and ensure it remains accessible while the panel is open. Do not add a second independent fit implementation.
+
+#### Related Issues
+BUG-013
+```
+
 ## In Progress
 
 <!-- Move features here when working on them, keeping their full history -->
