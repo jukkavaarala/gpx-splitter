@@ -49,37 +49,6 @@ Any additional information.
 
 ## Active Bugs
 <!-- Add new bugs below using the template -->
-```markdown
-### [BUG-007] Playback stalls when a track point has no timestamp
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P3
-- **Component/Area:** `js/events/eventHandlers.js` (`animatePlayback`)
-- **Environment:** All browsers
-
-#### Description
-In the timestamped branch, when `nextPoint` exists but `nextPoint.time` is missing, `shouldAdvance` stays `false` while `hasActiveMarkers` stays `true` forever. The animation loop keeps running but never advances or completes.
-
-#### Steps to Reproduce
-1. Load a GPX where some but not all points have `<time>`.
-2. Start playback and let it reach a point whose next point lacks a timestamp.
-
-#### Expected Behavior
-Playback continues (falls back to interval timing) or skips untimed points.
-
-#### Actual Behavior
-Playback hangs at that point indefinitely.
-
-#### Possible Cause
-Missing fallback when `nextPoint.time` is undefined in the timed branch.
-
-#### Proposed Fix
-Fall back to interval-based advancement when the next point has no timestamp.
-
-#### Related Issues
-None
-```
 
 
 ```markdown
@@ -506,6 +475,40 @@ Include the track index in the name when the source file has more than one track
 
 #### Resolution
 `cropAllGpxFiles` now includes the one-based source track number in lap filenames only when the original GPX contains multiple tracks (for example, `(Track 2, Lap 1)`). Single-track GPX files keep the existing `(Lap 1)` names. File-list grouping, analysis, file info, and playback lap parsing recognize both naming forms, and grouped lap rows show the source track number where present.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-007] Playback stalls when a track point has no timestamp
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P3
+- **Component/Area:** `js/events/eventHandlers.js` (`animatePlayback`)
+- **Environment:** All browsers
+
+#### Description
+In the timestamped branch, when `nextPoint` exists but `nextPoint.time` is missing, `shouldAdvance` stays `false` while `hasActiveMarkers` stays `true` forever. The animation loop keeps running but never advances or completes.
+
+#### Steps to Reproduce
+1. Load a GPX where some but not all points have `<time>`.
+2. Start playback and let it reach a point whose next point lacks a timestamp.
+
+#### Expected Behavior
+Playback continues (falls back to interval timing) or skips untimed points.
+
+#### Actual Behavior
+Playback hangs at that point indefinitely.
+
+#### Possible Cause
+Missing fallback when `nextPoint.time` is undefined in the timed branch.
+
+#### Proposed Fix
+Fall back to interval-based advancement when the next point has no timestamp.
+
+#### Resolution
+`animatePlayback` now uses timestamp timing only when the current and next timestamps are valid. Missing or invalid timestamps use a per-track elapsed-time accumulator that persists across animation frames and resets after advancing. A track with no next point is marked complete, so playback cannot stall at the final point. This also fixes the old untimed fallback, which compared one frame's delta against a one-second interval without accumulating it.
 
 #### Related Issues
 None

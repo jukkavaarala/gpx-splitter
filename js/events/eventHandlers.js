@@ -722,6 +722,8 @@ function animatePlayback() {
         if (!track.isComplete && track.currentPointIndex <= track.endIndex) {
             const currentPoint = track.points[track.currentPointIndex];
             const nextPoint = track.points[track.currentPointIndex + 1];
+            const currentPointTime = currentPoint?.time ? Date.parse(currentPoint.time) : NaN;
+            const nextPointTime = nextPoint?.time ? Date.parse(nextPoint.time) : NaN;
             
             // Check if it's time to advance to the next point
             let shouldAdvance = false;
@@ -729,45 +731,46 @@ function animatePlayback() {
             if (track.startTime === null) {
                 // First point - initialize timing and position
                 track.startTime = now;
+                track.fallbackElapsed = 0;
                 
                 track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine);
                 const position = updateTrackPosition(track);
                 createTrackPlaybackMarker(track, position.lat, position.lng, playbackLayer);
                 
-                track.trackStartTime = track.points[track.currentPointIndex].time ? 
-                    new Date(track.points[track.currentPointIndex].time).getTime() : null;
+                track.trackStartTime = Number.isFinite(currentPointTime) ? currentPointTime : null;
                 if (isTrackVisible) hasActiveMarkers = true;
-            } else if (track.trackStartTime && currentPoint.time) {
-                // Calculate elapsed time in track vs real playback time
-                let targetTime;
+            } else if (track.usingInterpolatedStart &&
+                       Number.isFinite(track.trackStartTime) &&
+                       Number.isFinite(currentPointTime)) {
+                // When using interpolated start, add a small delay before moving to first GPS point
+                const interpolatedDelay = 500; // 0.5 second delay at start line
+                const realElapsed = ((now - track.startTime) - track.pausedTime) * playbackState.speed;
                 
-                if (track.usingInterpolatedStart) {
-                    // When using interpolated start, add a small delay before moving to first GPS point
-                    const interpolatedDelay = 500; // 0.5 second delay at start line
-                    const realElapsed = ((now - track.startTime) - track.pausedTime) * playbackState.speed;
-                    
-                    if (realElapsed >= interpolatedDelay) {
-                        shouldAdvance = true;
-                    } else {
-                        hasActiveMarkers = true;
-                    }
-                } else if (nextPoint && nextPoint.time) {
-                    // Normal advancement - use next point's time
-                    targetTime = new Date(nextPoint.time).getTime();
-                    const trackElapsed = targetTime - track.trackStartTime;
-                    const realElapsed = ((now - track.startTime) - track.pausedTime) * playbackState.speed;
-                    shouldAdvance = realElapsed >= trackElapsed;
-                } else {
-                    hasActiveMarkers = true;
-                }
+                shouldAdvance = realElapsed >= interpolatedDelay;
+                track.fallbackElapsed = 0;
+                if (!shouldAdvance && isTrackVisible) hasActiveMarkers = true;
+            } else if (!nextPoint) {
+                // The final point has been displayed; no next point is needed to complete playback.
+                track.isComplete = true;
+            } else if (Number.isFinite(track.trackStartTime) &&
+                       Number.isFinite(currentPointTime) &&
+                       Number.isFinite(nextPointTime)) {
+                // Both points have usable timestamps, so retain the GPX timing.
+                const trackElapsed = nextPointTime - track.trackStartTime;
+                const realElapsed = ((now - track.startTime) - track.pausedTime) * playbackState.speed;
+                shouldAdvance = realElapsed >= trackElapsed;
+                track.fallbackElapsed = 0;
+                if (!shouldAdvance && isTrackVisible) hasActiveMarkers = true;
             } else {
-                // No timestamp data, fall back to regular interval
+                // Missing/invalid timestamps use a per-track accumulator across animation frames.
                 const interval = 1000 / playbackState.speed;
-                shouldAdvance = deltaTime >= interval;
+                track.fallbackElapsed = (track.fallbackElapsed || 0) + Math.max(0, deltaTime);
+                shouldAdvance = track.fallbackElapsed >= interval;
                 if (isTrackVisible) hasActiveMarkers = true;
             }
             
             if (shouldAdvance && track.startTime !== null) {
+                track.fallbackElapsed = 0;
                 if (track.usingInterpolatedStart) {
                     track.usingInterpolatedStart = false;
                 } else {
@@ -780,8 +783,8 @@ function animatePlayback() {
                 if (track.currentPointIndex > track.endIndex) {
                     track.isComplete = true;
                 }
-            } else {
-                if (isTrackVisible) hasActiveMarkers = true;
+            } else if (isTrackVisible && !track.isComplete) {
+                hasActiveMarkers = true;
             }
             
             // Update marker position
