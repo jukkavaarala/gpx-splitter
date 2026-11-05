@@ -53,10 +53,10 @@ function groupFilesByBaseName() {
     
     gpxFiles.forEach((file, fileId) => {
         // Check if this is a lap file
-        const lapMatch = file.fileName.match(/^(.+) \(Lap (\d+)\)(.*)$/);
+        const lapMatch = file.fileName.match(/^(.+?) \((?:Track (\d+), )?Lap (\d+)\)(.*)$/);
         
         if (lapMatch) {
-            const [, baseName, lapNumber, extension] = lapMatch;
+            const [, baseName, trackNumber, lapNumber, extension] = lapMatch;
             const fullBaseName = baseName + extension;
             
             if (!fileGroups.has(fullBaseName)) {
@@ -66,6 +66,7 @@ function groupFilesByBaseName() {
                 fileId: fileId,
                 file: file,
                 lapNumber: parseInt(lapNumber),
+                trackNumber: trackNumber ? parseInt(trackNumber, 10) : null,
                 isLap: true
             });
         } else {
@@ -151,8 +152,8 @@ function renderFileGroup(baseName, files, callbacks, selectedBaselineFileId, sel
             <div class="lap-list" id="laps-${safeId}">
     `;
     
-    files.forEach(({ fileId, file, lapNumber, isLap }) => {
-        const displayName = isLap ? `Lap ${lapNumber}` : file.fileName;
+    files.forEach(({ fileId, file, lapNumber, trackNumber, isLap }) => {
+        const displayName = isLap ? `${trackNumber ? `Track ${trackNumber}, ` : ''}Lap ${lapNumber}` : file.fileName;
         const isBaseline = selectedBaselineFileId === fileId && 
                           (isLap ? selectedBaselineLapNumber === lapNumber : selectedBaselineLapNumber === null);
         

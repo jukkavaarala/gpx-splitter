@@ -59,6 +59,6 @@ export function getTrackIdentity(fileId, trackIndex, lapNumber) {
  * Read a lap number from a cropped file name, when present.
  */
 export function getFileLapNumber(fileName) {
-    const match = fileName.match(/\(Lap (\d+)\)/);
+    const match = fileName.match(/\((?:Track \d+, )?Lap (\d+)\)/);
     return match ? parseInt(match[1], 10) : undefined;
 }

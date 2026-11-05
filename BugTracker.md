@@ -81,38 +81,6 @@ Fall back to interval-based advancement when the next point has no timestamp.
 None
 ```
 
-```markdown
-### [BUG-009] Colliding lap file names for multi-track GPX files
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P3
-- **Component/Area:** `js/gpx/cropper.js`
-- **Environment:** All browsers
-
-#### Description
-When a single GPX file contains multiple tracks each producing one lap, cropping names every output `<base> (Lap 1).gpx`. The files collide by name and are grouped together as laps of one track in the file list.
-
-#### Steps to Reproduce
-1. Load a GPX containing two `<trk>` elements.
-2. Draw start/finish lines that each track crosses once.
-3. Crop and inspect the file list.
-
-#### Expected Behavior
-Distinct names per source track (e.g. include the track index) or a single merged group.
-
-#### Actual Behavior
-Both outputs are named `(Lap 1)` and merge incorrectly.
-
-#### Possible Cause
-File naming uses only the lap number, not the track index, when `lapGroups.size > 1`.
-
-#### Proposed Fix
-Include the track index in the name when the source file has more than one track.
-
-#### Related Issues
-None
-```
 
 ```markdown
 ### [BUG-010] `Math.min`/`Math.max` spread can throw on large tracks
@@ -503,6 +471,41 @@ Only fit bounds when the visible file set actually changes, or add an explicit "
 
 #### Resolution
 `refreshUI` now fits track bounds only once after the first visible tracks load. The new **Fit Tracks** control explicitly reframes all visible tracks; baseline, visibility, and other UI refreshes preserve the current map view.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-009] Colliding lap file names for multi-track GPX files
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P3
+- **Component/Area:** `js/gpx/cropper.js`
+- **Environment:** All browsers
+
+#### Description
+When a single GPX file contains multiple tracks each producing one lap, cropping names every output `<base> (Lap 1).gpx`. The files collide by name and are grouped together as laps of one track in the file list.
+
+#### Steps to Reproduce
+1. Load a GPX containing two `<trk>` elements.
+2. Draw start/finish lines that each track crosses once.
+3. Crop and inspect the file list.
+
+#### Expected Behavior
+Distinct names per source track (e.g. include the track index) or a single merged group.
+
+#### Actual Behavior
+Both outputs are named `(Lap 1)` and merge incorrectly.
+
+#### Possible Cause
+File naming uses only the lap number, not the track index, when `lapGroups.size > 1`.
+
+#### Proposed Fix
+Include the track index in the name when the source file has more than one track.
+
+#### Resolution
+`cropAllGpxFiles` now includes the one-based source track number in lap filenames only when the original GPX contains multiple tracks (for example, `(Track 2, Lap 1)`). Single-track GPX files keep the existing `(Lap 1)` names. File-list grouping, analysis, file info, and playback lap parsing recognize both naming forms, and grouped lap rows show the source track number where present.
 
 #### Related Issues
 None

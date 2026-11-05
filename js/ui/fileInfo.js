@@ -27,7 +27,7 @@ export function showFileInfo(fileId, lapNumber, startLine, finishLine) {
     
     if (lapNumber !== null) {
         // Check if this is a standalone lap file
-        const lapMatch = file.fileName.match(/^(.+) \(Lap (\d+)\)(.*)$/);
+        const lapMatch = file.fileName.match(/^(.+?) \((?:Track (\d+), )?Lap (\d+)\)(.*)$/);
         if (lapMatch) {
             // Use all data from lap file
             const allPoints = [];

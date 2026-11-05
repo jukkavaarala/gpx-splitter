@@ -78,7 +78,7 @@ function getVisibleTracks(startLine, finishLine) {
         if (file.visible && file.data.tracks.length > 0) {
             file.data.tracks.forEach((track, trackIndex) => {
                 if (track.points.length > 0) {
-                    const lapMatch = file.fileName.match(/^(.+) \(Lap (\d+)\)(.*)$/);
+                    const lapMatch = file.fileName.match(/^(.+?) \((?:Track (\d+), )?Lap (\d+)\)(.*)$/);
                     
                     if (lapMatch) {
                         // Standalone lap file
@@ -86,7 +86,7 @@ function getVisibleTracks(startLine, finishLine) {
                             fileId: fileId,
                             fileName: file.fileName,
                             trackIndex: trackIndex,
-                            lapNumber: parseInt(lapMatch[2]),
+                            lapNumber: parseInt(lapMatch[3]),
                             points: track.points,
                             color: file.color
                         });

@@ -142,12 +142,13 @@ export function cropAllGpxFiles(startLine, finishLine, map) {
                     lapMap.forEach((tracks, lapNumber) => {
                         let fileName = file.fileName;
                         let lapColor = file.color;
-                        const isLapFile = lapGroups.size > 1 || lapMap.size > 1;
+                        const isLapFile = file.data.tracks.length > 1 || lapGroups.size > 1 || lapMap.size > 1;
                         
                         if (isLapFile) {
                             const baseFileName = file.fileName.replace(/\.[^/.]+$/, '');
                             const extension = file.fileName.match(/\.[^/.]+$/) || [''];
-                            fileName = `${baseFileName} (Lap ${lapNumber})${extension[0]}`;
+                            const trackLabel = file.data.tracks.length > 1 ? `Track ${originalTrackIndex + 1}, ` : '';
+                            fileName = `${baseFileName} (${trackLabel}Lap ${lapNumber})${extension[0]}`;
                             lapColor = generateLapColor(file.color, lapNumber, totalLapsForTrack);
                         }
                         
