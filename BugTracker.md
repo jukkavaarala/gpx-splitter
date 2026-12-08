@@ -57,34 +57,6 @@ Any additional information.
 
 
 
-```markdown
-### [BUG-016] Lap info modal uses only the first track and ignores interpolated boundaries
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/ui/fileInfo.js` (`showFileInfo`)
-- **Environment:** All browsers
-
-#### Description
-For a lap inside a non-split file, the modal only slices `file.data.tracks[0]` and omits the interpolated start/end crossing points. Distance and duration therefore differ from analysis and cropping, and multi-track files show incorrect lap statistics.
-
-#### Steps to Reproduce
-1. Load a GPX with multiple tracks.
-2. Set start/finish lines and open a lap's info modal.
-
-#### Expected Behavior
-Lap statistics match the values used by analysis/cropping.
-
-#### Actual Behavior
-Only the first track is considered and boundary points are excluded.
-
-#### Proposed Fix
-Use `getTrackSegments`/`createTrackSegmentPoints` and search all tracks for the requested lap.
-
-#### Related Issues
-BUG-002
-```
 
 ## Resolved Bugs
 <!-- Move resolved bugs here, keeping their full history -->
@@ -527,4 +499,35 @@ Only alert on the explicit "Analyze Tracks" action; show an inline message for a
 
 #### Related Issues
 None
+```
+```markdown
+### [BUG-016] Lap info modal uses only the first track and ignores interpolated boundaries
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/ui/fileInfo.js` (`showFileInfo`)
+- **Environment:** All browsers
+
+#### Description
+For a lap inside a non-split file, the modal only slices `file.data.tracks[0]` and omits the interpolated start/end crossing points. Distance and duration therefore differ from analysis and cropping, and multi-track files show incorrect lap statistics.
+
+#### Steps to Reproduce
+1. Load a GPX with multiple tracks.
+2. Set start/finish lines and open a lap's info modal.
+
+#### Expected Behavior
+Lap statistics match the values used by analysis/cropping.
+
+#### Actual Behavior
+Only the first track is considered and boundary points are excluded.
+
+#### Proposed Fix
+Use `getTrackSegments`/`createTrackSegmentPoints` and search all tracks for the requested lap.
+
+#### Resolution
+`showFileInfo` now finds the requested lap across all tracks with `getTrackSegments` (which includes interpolated start/end crossing points), matching the values used by analysis and cropping. Verified in the browser with a two-track non-split file: the modal renders the requested lap's interpolated boundary points and statistics.
+
+#### Related Issues
+BUG-002
 ```

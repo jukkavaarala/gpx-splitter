@@ -6,7 +6,7 @@
 import { gpxFiles } from '../state.js';
 import { calculateTrackDistance } from '../utils/geometry.js';
 import { formatDistance, formatDuration, calculateTrackDuration, escapeHtml } from '../utils/formatters.js';
-import { findTrackLaps } from '../gpx/intersection.js';
+import { getTrackSegments } from '../utils/trackSegments.js';
 
 /**
  * Show information modal for a GPX file or lap
@@ -37,15 +37,15 @@ export function showFileInfo(fileId, lapNumber, startLine, finishLine) {
             trackData = { points: allPoints };
             displayName = file.fileName;
         } else {
-            // Find specific lap within track
-            const track = file.data.tracks[0];
-            if (track) {
-                const laps = findTrackLaps(track, startLine, finishLine);
+            // Find the requested lap across all tracks
+            for (const track of file.data.tracks) {
+                if (!track || !track.points || track.points.length === 0) continue;
+                const laps = getTrackSegments(track, startLine, finishLine);
                 const lap = laps.find(l => l.lapNumber === lapNumber);
-                if (lap) {
-                    const lapPoints = track.points.slice(lap.startIndex, lap.endIndex + 1);
-                    trackData = { points: lapPoints };
+                if (lap && lap.points.length > 1) {
+                    trackData = { points: lap.points };
                     displayName = `${file.fileName} - Lap ${lapNumber}`;
+                    break;
                 }
             }
         }
