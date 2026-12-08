@@ -140,33 +140,6 @@ Only alert on the explicit "Analyze Tracks" action; show an inline message for a
 None
 ```
 
-```markdown
-### [BUG-015] Zero-length course line produces a NaN label marker
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/map/lineManager.js` (`createLine`)
-- **Environment:** All browsers
-
-#### Description
-If the user clicks the same map point twice, `point1 === point2`, so `lineLength` is 0, the perpendicular offset becomes `NaN`, and the label marker is placed at invalid coordinates.
-
-#### Steps to Reproduce
-1. Click "Add Start Line" and click the same map point twice.
-
-#### Expected Behavior
-A zero-length line is rejected (or a minimum length is enforced).
-
-#### Actual Behavior
-A label marker is created at `NaN` coordinates.
-
-#### Proposed Fix
-Reject/ignore lines below a minimum length in `handleClick`/`createLine`.
-
-#### Related Issues
-None
-```
 
 ```markdown
 ### [BUG-016] Lap info modal uses only the first track and ignores interpolated boundaries
@@ -512,6 +485,36 @@ Ignore the event when `e.target` is an `input`, `select`, `textarea`, `button`, 
 
 #### Resolution
 `setupKeyboardHandlers` now returns early for Space/Enter when `e.target` is an `input`, `select`, `textarea`, `button`, or contenteditable element. The Escape line-drawing cancel remains unaffected.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-015] Zero-length course line produces a NaN label marker
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/map/lineManager.js` (`createLine`)
+- **Environment:** All browsers
+
+#### Description
+If the user clicks the same map point twice, `point1 === point2`, so `lineLength` is 0, the perpendicular offset becomes `NaN`, and the label marker is placed at invalid coordinates.
+
+#### Steps to Reproduce
+1. Click "Add Start Line" and click the same map point twice.
+
+#### Expected Behavior
+A zero-length line is rejected (or a minimum length is enforced).
+
+#### Actual Behavior
+A label marker is created at `NaN` coordinates.
+
+#### Proposed Fix
+Reject/ignore lines below a minimum length in `handleClick`/`createLine`.
+
+#### Resolution
+`handleClick` now rejects any two points below a minimum length (~0.0001°, ~11 m) before removing any existing line or creating a new one. A rejected line resets the drawing state and shows no line or label; the previous start/finish line is preserved.
 
 #### Related Issues
 None

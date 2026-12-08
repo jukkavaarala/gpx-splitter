@@ -5,6 +5,7 @@
 
 import { START_LINE_STYLE, FINISH_LINE_STYLE } from '../config.js';
 
+const MIN_LINE_LENGTH = 0.0001; // degrees (~11m); below this the label offset becomes invalid
 export class LineManager {
     constructor(map, linesGroup) {
         this.map = map;
@@ -88,6 +89,16 @@ export class LineManager {
         if (this.drawingPoints.length === 2) {
             const point1 = this.drawingPoints[0];
             const point2 = this.drawingPoints[1];
+            
+            const deltaLat = point2.lat - point1.lat;
+            const deltaLng = point2.lng - point1.lng;
+            const lineLength = Math.sqrt(deltaLat * deltaLat + deltaLng * deltaLng);
+            
+            if (lineLength < MIN_LINE_LENGTH) {
+                console.warn('Line rejected: points too close together');
+                this.resetDrawing();
+                return true;
+            }
             
             if (this.isDrawingStartLine) {
                 if (this.startLine) {
