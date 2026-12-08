@@ -102,7 +102,7 @@ The application is built as a modular ES module application. The entry point is 
 
 ### **File Processing**
 - **GPX parsing:** DOM-based parsing of tracks, routes, and waypoints
-- **Data validation:** Robust error handling for malformed GPX files
+- **File validation:** Only `.gpx` files are accepted, and parse failures are surfaced via an alert; malformed XML is not currently detected (tracked as BUG-019/BUG-020)
 - **Dual data paths:** Original points are retained for analysis while smoothed paths drive playback
 - **Backup system:** Full state preservation for undo operations
 
@@ -188,7 +188,7 @@ Contributions are welcome! This project is built with vanilla JavaScript (ES mod
 - Ensure cross-browser compatibility
 - Add comments for complex algorithms
 - Keep modules focused and single-purpose under `js/`
-- The legacy `script.js` is kept for reference only and is not loaded by `index.html`; make changes in `js/`
+- The legacy `script.js` is kept for reference only and is not loaded by `index.html`; make changes in `js/` (it is pending removal under FEAT-003)
 
 ## License
 
@@ -200,7 +200,7 @@ Contributions are welcome! This project is built with vanilla JavaScript (ES mod
 
 ### Third-party components
 - [Leaflet](https://leafletjs.com/) — BSD-2-Clause
-- [Leaflet.draw](https://github.com/Leaflet/Leaflet.draw) — MIT
+- [Leaflet.draw](https://github.com/Leaflet/Leaflet.draw) — MIT (currently included but unused; pending removal under FEAT-003)
 
 These permissive licenses are compatible with the terms above. Their notices and attributions must be preserved.
 
