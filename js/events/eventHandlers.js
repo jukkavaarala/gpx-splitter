@@ -578,6 +578,14 @@ function setupKeyboardHandlers() {
             return;
         }
         
+        // Ignore playback shortcuts while interacting with form controls or editable content
+        const targetTag = e.target?.tagName;
+        if (e.target?.isContentEditable ||
+            targetTag === 'INPUT' || targetTag === 'TEXTAREA' ||
+            targetTag === 'SELECT' || targetTag === 'BUTTON') {
+            return;
+        }
+        
         // Playback shortcuts (only when not drawing)
         if (!lineManager.isDrawing()) {
             if (e.key === ' ') { // Spacebar for play/pause

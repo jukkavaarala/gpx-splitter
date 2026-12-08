@@ -109,34 +109,6 @@ Guard with `.length > 0` or pass an initial accumulator.
 BUG-010
 ```
 
-```markdown
-### [BUG-012] Playback keyboard shortcuts fire while interacting with form controls
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P3
-- **Component/Area:** `js/events/eventHandlers.js` (`setupKeyboardHandlers`)
-- **Environment:** All browsers
-
-#### Description
-The global Space/Enter handlers run even when focus is on the speed `<select>`, a checkbox, or a button. Pressing Space on the focused Play button both clicks it and triggers the shortcut, causing a double toggle; Enter can stop playback while activating a control.
-
-#### Steps to Reproduce
-1. Start playback.
-2. Focus any button/checkbox/select in the UI and press Space or Enter.
-
-#### Expected Behavior
-Shortcuts only apply when not typing/activating a control.
-
-#### Actual Behavior
-Double actions / unintended stop.
-
-#### Proposed Fix
-Ignore the event when `e.target` is an `input`, `select`, `textarea`, `button`, or `contenteditable`.
-
-#### Related Issues
-None
-```
 
 
 ```markdown
@@ -509,6 +481,37 @@ Fall back to interval-based advancement when the next point has no timestamp.
 
 #### Resolution
 `animatePlayback` now uses timestamp timing only when the current and next timestamps are valid. Missing or invalid timestamps use a per-track elapsed-time accumulator that persists across animation frames and resets after advancing. A track with no next point is marked complete, so playback cannot stall at the final point. This also fixes the old untimed fallback, which compared one frame's delta against a one-second interval without accumulating it.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-012] Playback keyboard shortcuts fire while interacting with form controls
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P3
+- **Component/Area:** `js/events/eventHandlers.js` (`setupKeyboardHandlers`)
+- **Environment:** All browsers
+
+#### Description
+The global Space/Enter handlers run even when focus is on the speed `<select>`, a checkbox, or a button. Pressing Space on the focused Play button both clicks it and triggers the shortcut, causing a double toggle; Enter can stop playback while activating a control.
+
+#### Steps to Reproduce
+1. Start playback.
+2. Focus any button/checkbox/select in the UI and press Space or Enter.
+
+#### Expected Behavior
+Shortcuts only apply when not typing/activating a control.
+
+#### Actual Behavior
+Double actions / unintended stop.
+
+#### Proposed Fix
+Ignore the event when `e.target` is an `input`, `select`, `textarea`, `button`, or `contenteditable`.
+
+#### Resolution
+`setupKeyboardHandlers` now returns early for Space/Enter when `e.target` is an `input`, `select`, `textarea`, `button`, or contenteditable element. The Escape line-drawing cancel remains unaffected.
 
 #### Related Issues
 None
