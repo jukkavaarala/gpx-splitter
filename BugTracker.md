@@ -52,34 +52,6 @@ Any additional information.
 
 
 
-```markdown
-### [BUG-011] Chart marker render throws when a comparison has no samples
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/analysis/chartRenderer.js` (`drawPlaybackMarkers`)
-- **Environment:** All browsers
-
-#### Description
-The marker label block calls `matchingTrack.timeDifferences.reduce(...)` with no initial value and only checks that the array is truthy (always true). An empty `timeDifferences` array throws `TypeError: Reduce of empty array with no initial value`.
-
-#### Steps to Reproduce
-1. Have a comparison track whose `timeDifferences` is empty (e.g. no overlapping distance).
-2. Open analysis and start playback.
-
-#### Expected Behavior
-Markers render or are skipped gracefully.
-
-#### Actual Behavior
-Exception thrown during the animation frame.
-
-#### Proposed Fix
-Guard with `.length > 0` or pass an initial accumulator.
-
-#### Related Issues
-BUG-010
-```
 
 
 
@@ -521,4 +493,35 @@ Replace spreads with `Array.prototype.reduce` min/max loops.
 
 #### Related Issues
 None
+```
+```markdown
+### [BUG-011] Chart marker render throws when a comparison has no samples
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/analysis/chartRenderer.js` (`drawPlaybackMarkers`)
+- **Environment:** All browsers
+
+#### Description
+The marker label block calls `matchingTrack.timeDifferences.reduce(...)` with no initial value and only checks that the array is truthy (always true). An empty `timeDifferences` array throws `TypeError: Reduce of empty array with no initial value`.
+
+#### Steps to Reproduce
+1. Have a comparison track whose `timeDifferences` is empty (e.g. no overlapping distance).
+2. Open analysis and start playback.
+
+#### Expected Behavior
+Markers render or are skipped gracefully.
+
+#### Actual Behavior
+Exception thrown during the animation frame.
+
+#### Proposed Fix
+Guard with `.length > 0` or pass an initial accumulator.
+
+#### Resolution
+The marker-label `reduce` now guards with `matchingTrack.timeDifferences?.length > 0`, matching the legend-delta check. Verified in the browser with an empty `timeDifferences` comparison: `drawPlaybackMarkers` runs without throwing.
+
+#### Related Issues
+BUG-010
 ```

@@ -248,7 +248,7 @@ export function drawPlaybackMarkers(chartData) {
         ctx.stroke();
         
         // Draw time difference text for comparison tracks
-        if (matchingTrack !== analysisResult.baseline && matchingTrack.timeDifferences) {
+        if (matchingTrack !== analysisResult.baseline && matchingTrack.timeDifferences?.length > 0) {
             const closestDiff = matchingTrack.timeDifferences.reduce((closest, difference) =>
                 Math.abs(difference.distance - distanceKm * 1000) <
                     Math.abs(closest.distance - distanceKm * 1000) ? difference : closest
