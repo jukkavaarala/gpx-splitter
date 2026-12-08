@@ -11,7 +11,7 @@ import { updateFileList, toggleFileListPanel, toggleFileGroup, updateFileListTog
 import { gpxFiles, setBaselineSelection, getBaselineSelection, playbackState, resetPlaybackState } from '../state.js';
 import { calculateTrackAnalysis } from '../analysis/analyzer.js';
 import { drawAnalysisChart, handleChartClick, drawPlaybackMarkers } from '../analysis/chartRenderer.js';
-import { showAnalysisPanel, hideAnalysisPanel, updateAnalysisInfo, updateAnalysisStats, showAnalysisError } from '../analysis/analysisUI.js';
+import { showAnalysisPanel, hideAnalysisPanel, updateAnalysisInfo, updateAnalysisStats, showAnalysisError, showAnalysisInlineError } from '../analysis/analysisUI.js';
 import { prepareTracksForPlayback, seekToPosition, seekPlaybackToDistance, getPlaybackStatusMessage, updateTrackPosition } from '../playback/playbackManager.js';
 import { 
     createTrackPlaybackMarker, 
@@ -512,14 +512,18 @@ function resizeAnalysisChart() {
 /**
  * Recalculate and render the track analysis
  */
-function updateTrackAnalysis() {
+function updateTrackAnalysis(isExplicit = true) {
     if (isUpdatingAnalysis) return;
     isUpdatingAnalysis = true;
 
     const result = calculateTrackAnalysis(lineManager.getStartLine(), lineManager.getFinishLine());
 
     if (!result.success) {
-        showAnalysisError(result.message);
+        if (isExplicit) {
+            showAnalysisError(result.message);
+        } else {
+            showAnalysisInlineError(result.message);
+        }
         isUpdatingAnalysis = false;
         return;
     }
@@ -858,6 +862,6 @@ function refreshUI() {
     if (!hasFittedInitialTrackBounds) fitVisibleTracks();
 
     if (!isUpdatingAnalysis && !document.getElementById('analysisControls')?.classList.contains('hidden')) {
-        updateTrackAnalysis();
+        updateTrackAnalysis(false);
     }
 }

@@ -38,8 +38,21 @@ export function hideAnalysisPanel() {
 export function updateAnalysisInfo(analysisResult) {
     const analysisInfo = document.getElementById('analysisInfo');
     if (analysisInfo) {
-        analysisInfo.textContent = 
+        analysisInfo.classList.remove('analysis-error');
+        analysisInfo.textContent =
             `Baseline: ${analysisResult.baseline.fileName} | Comparing ${analysisResult.comparisons.length} track(s) | Click graph to seek playback`;
+    }
+}
+
+/**
+ * Show an analysis error as an inline message instead of a blocking dialog
+ * @param {string} message - Error message
+ */
+export function showAnalysisInlineError(message) {
+    const analysisInfo = document.getElementById('analysisInfo');
+    if (analysisInfo) {
+        analysisInfo.classList.add('analysis-error');
+        analysisInfo.textContent = message;
     }
 }
 

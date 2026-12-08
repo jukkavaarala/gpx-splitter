@@ -1310,6 +1310,12 @@ body {
     font-style: italic;
 }
 
+.analysis-info.analysis-error {
+    color: #dc2626;
+    font-weight: 600;
+    font-style: normal;
+}
+
 .analysis-chart {
     background: #f8f9fa;
     border-radius: 8px;

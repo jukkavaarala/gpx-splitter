@@ -55,34 +55,6 @@ Any additional information.
 
 
 
-```markdown
-### [BUG-014] Repeated analysis error alerts on auto-refresh
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/events/eventHandlers.js` (`updateTrackAnalysis` / `refreshUI`)
-- **Environment:** All browsers
-
-#### Description
-When the analysis panel is open and the number of visible tracks drops below two (e.g. hiding or removing tracks), `refreshUI` re-runs `updateTrackAnalysis`, which pops an `alert()` each time via `showAnalysisError`.
-
-#### Steps to Reproduce
-1. Open analysis with several tracks.
-2. Hide tracks one by one until fewer than two remain.
-
-#### Expected Behavior
-A single, non-blocking message.
-
-#### Actual Behavior
-An alert appears on each refresh.
-
-#### Proposed Fix
-Only alert on the explicit "Analyze Tracks" action; show an inline message for auto-refresh.
-
-#### Related Issues
-None
-```
 
 
 ```markdown
@@ -524,4 +496,35 @@ The marker-label `reduce` now guards with `matchingTrack.timeDifferences?.length
 
 #### Related Issues
 BUG-010
+```
+```markdown
+### [BUG-014] Repeated analysis error alerts on auto-refresh
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/events/eventHandlers.js` (`updateTrackAnalysis` / `refreshUI`)
+- **Environment:** All browsers
+
+#### Description
+When the analysis panel is open and the number of visible tracks drops below two (e.g. hiding or removing tracks), `refreshUI` re-runs `updateTrackAnalysis`, which pops an `alert()` each time via `showAnalysisError`.
+
+#### Steps to Reproduce
+1. Open analysis with several tracks.
+2. Hide tracks one by one until fewer than two remain.
+
+#### Expected Behavior
+A single, non-blocking message.
+
+#### Actual Behavior
+An alert appears on each refresh.
+
+#### Proposed Fix
+Only alert on the explicit "Analyze Tracks" action; show an inline message for auto-refresh.
+
+#### Resolution
+`updateTrackAnalysis` now takes an `isExplicit` flag (default `true`). Auto-refresh from `refreshUI` passes `false` and shows the error inline in the analysis panel (`showAnalysisInlineError`, styled `.analysis-error`) instead of `alert()`. The explicit "Analyze Tracks" button still alerts. Successful refreshes clear the inline error. Verified in the browser: hiding a track produced no alerts and an inline error; restoring it cleared the message; explicit analyze still alerts.
+
+#### Related Issues
+None
 ```
