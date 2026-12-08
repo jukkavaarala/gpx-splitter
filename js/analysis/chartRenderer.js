@@ -32,8 +32,14 @@ export function drawAnalysisChart(analysisResult, canvas) {
         comp.timeDifferences.map(d => d.timeDifference)
     );
     
-    const maxDistance = Math.max(...allDistances, 1) / 1000; // Convert to km
-    const maxTimeDiff = Math.max(...allTimeDiffs.map(Math.abs), 1);
+    const maxDistance = Math.max(
+        allDistances.reduce((max, d) => Math.max(max, d), 0),
+        1
+    ) / 1000; // Convert to km
+    const maxTimeDiff = Math.max(
+        allTimeDiffs.reduce((max, d) => Math.max(max, Math.abs(d)), 0),
+        1
+    );
     const zeroY = canvas.height - padding - (maxTimeDiff > 0 ? (chartHeight / 2) : 0);
     
     // Clear canvas

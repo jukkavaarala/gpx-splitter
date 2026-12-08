@@ -32,7 +32,7 @@ export function showFileInfo(fileId, lapNumber, startLine, finishLine) {
             // Use all data from lap file
             const allPoints = [];
             file.data.tracks.forEach(track => {
-                allPoints.push(...track.points);
+                for (const point of track.points) allPoints.push(point);
             });
             trackData = { points: allPoints };
             displayName = file.fileName;
@@ -53,7 +53,7 @@ export function showFileInfo(fileId, lapNumber, startLine, finishLine) {
         // Use all tracks from the file
         const allPoints = [];
         file.data.tracks.forEach(track => {
-            allPoints.push(...track.points);
+            for (const point of track.points) allPoints.push(point);
         });
         trackData = { points: allPoints };
         displayName = file.fileName;
@@ -81,8 +81,8 @@ export function showFileInfo(fileId, lapNumber, startLine, finishLine) {
     
     let elevationInfo = '';
     if (elevationData.length > 0) {
-        const minElevation = Math.min(...elevationData);
-        const maxElevation = Math.max(...elevationData);
+        const minElevation = elevationData.reduce((min, e) => Math.min(min, e), Infinity);
+        const maxElevation = elevationData.reduce((max, e) => Math.max(max, e), -Infinity);
         const elevationGain = maxElevation - minElevation;
         elevationInfo = `
             <p><strong>Elevation:</strong> ${minElevation.toFixed(0)}m - ${maxElevation.toFixed(0)}m (${elevationGain.toFixed(0)}m gain)</p>

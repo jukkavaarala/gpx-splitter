@@ -51,34 +51,6 @@ Any additional information.
 <!-- Add new bugs below using the template -->
 
 
-```markdown
-### [BUG-010] `Math.min`/`Math.max` spread can throw on large tracks
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P4
-- **Component/Area:** `js/ui/fileInfo.js`, `js/analysis/chartRenderer.js`
-- **Environment:** Chrome/Firefox/Safari
-
-#### Description
-`Math.min(...elevationData)` and `Math.max(...allDistances, 1)` spread one function argument per point, where `allDistances` includes one entry per track point. Very large GPX files can exceed the engine's argument limit and throw `RangeError: Maximum call stack size exceeded`.
-
-#### Steps to Reproduce
-1. Load a very large GPX (hundreds of thousands of points).
-2. Open file info, or run analysis with the chart visible.
-
-#### Expected Behavior
-Statistics compute correctly for any track size.
-
-#### Actual Behavior
-`RangeError` thrown; modal/analysis fails.
-
-#### Proposed Fix
-Replace spreads with `Array.prototype.reduce` min/max loops.
-
-#### Related Issues
-None
-```
 
 ```markdown
 ### [BUG-011] Chart marker render throws when a comparison has no samples
@@ -515,6 +487,37 @@ Reject/ignore lines below a minimum length in `handleClick`/`createLine`.
 
 #### Resolution
 `handleClick` now rejects any two points below a minimum length (~0.0001°, ~11 m) before removing any existing line or creating a new one. A rejected line resets the drawing state and shows no line or label; the previous start/finish line is preserved.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-010] `Math.min`/`Math.max` spread can throw on large tracks
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P4
+- **Component/Area:** `js/ui/fileInfo.js`, `js/analysis/chartRenderer.js`
+- **Environment:** Chrome/Firefox/Safari
+
+#### Description
+`Math.min(...elevationData)` and `Math.max(...allDistances, 1)` spread one function argument per point, where `allDistances` includes one entry per track point. Very large GPX files can exceed the engine's argument limit and throw `RangeError: Maximum call stack size exceeded`.
+
+#### Steps to Reproduce
+1. Load a very large GPX (hundreds of thousands of points).
+2. Open file info, or run analysis with the chart visible.
+
+#### Expected Behavior
+Statistics compute correctly for any track size.
+
+#### Actual Behavior
+`RangeError` thrown; modal/analysis fails.
+
+#### Proposed Fix
+Replace spreads with `Array.prototype.reduce` min/max loops.
+
+#### Resolution
+`js/ui/fileInfo.js` and `js/analysis/chartRenderer.js` no longer spread point-sized arrays into function calls. Min/max statistics use `reduce` loops; point collection uses per-point `push` loops. Verified in the browser with a 200,000-point synthetic track: file info modal opens and the analysis chart renders with correct scales.
 
 #### Related Issues
 None
