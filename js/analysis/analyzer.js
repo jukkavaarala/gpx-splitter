@@ -202,19 +202,29 @@ function calculateTimeDifferences(baselineTrack, comparisonTrack, baselineDistan
 }
 
 /**
+ * Parse a point's time, returning null for unparseable values
+ * BUG-021: validate with Number.isFinite so NaN never leaks into analysis
+ */
+function parsePointTime(point) {
+    if (!point.time) return null;
+    const ms = new Date(point.time).getTime();
+    return Number.isFinite(ms) ? ms : null;
+}
+
+/**
  * Interpolate time at a specific distance
  */
 function interpolateTimeAtDistance(points, distances, targetDistance) {
     if (targetDistance <= 0) {
-        return points[0].time ? new Date(points[0].time).getTime() : null;
+        return parsePointTime(points[0]);
     }
     
     for (let i = 1; i < distances.length; i++) {
         if (distances[i] >= targetDistance) {
             const t = (targetDistance - distances[i-1]) / (distances[i] - distances[i-1]);
             
-            const time1 = points[i-1].time ? new Date(points[i-1].time).getTime() : null;
-            const time2 = points[i].time ? new Date(points[i].time).getTime() : null;
+            const time1 = parsePointTime(points[i-1]);
+            const time2 = parsePointTime(points[i]);
             
             if (time1 !== null && time2 !== null) {
                 return time1 + t * (time2 - time1);
@@ -223,7 +233,7 @@ function interpolateTimeAtDistance(points, distances, targetDistance) {
     }
     
     const lastPoint = points[points.length - 1];
-    return lastPoint.time ? new Date(lastPoint.time).getTime() : null;
+    return parsePointTime(lastPoint);
 }
 
 /**

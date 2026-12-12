@@ -62,33 +62,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-021] Invalid timestamps produce `NaN` instead of `null`, corrupting analysis
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/analysis/analyzer.js`
-- **Environment:** All browsers
-
-#### Description
-`points[i].time ? new Date(points[i].time).getTime() : null` — a non-empty but unparseable time is truthy, so `new Date(...).getTime()` yields `NaN`, which is not `null`, so the sample is accepted and `timeDifference` becomes `NaN`. `initialTimeDifference` becomes `NaN`, stats are all `NaN`, the legend shows `+NaNs`, and `drawDataLines` feeds `NaN` into `moveTo`/`lineTo`, so the line is silently dropped.
-
-#### Steps to Reproduce
-1. Load a GPX with a `<time>` element that is garbage (e.g. `"not-a-date"`).
-2. Run analysis.
-
-#### Expected Behavior
-The track is treated as untimed (skipped).
-
-#### Actual Behavior
-`NaN` stats and an empty/invisible line.
-
-#### Proposed Fix
-Validate parsed times with `Number.isFinite` before accepting a sample; treat unparseable times as `null`.
-
-#### Related Issues
-None
-```
 ```markdown
 ### [BUG-022] Baseline selection silently falls back and is permanently overwritten
 
@@ -2139,6 +2112,36 @@ Filter points with non-finite/out-of-range lat/lon; validate `time` parseability
 
 #### Resolution
 `parseTracks`, `parseRoutes`, and `parseWaypoints` (at `js/gpx/parser.js`) now validate coordinates before pushing points: each point is skipped (`continue`) when `lat`/`lng` are non-finite or out-of-range (`lat < -90 || lat > 90 || lng < -180 || lng > 180`), so `NaN`/garbage coordinates never reach `L.polyline`, `L.circleMarker`, `getVisibleBounds`, or `L.latLngBounds`. For track elevation, `parseFloat(ele)` is guarded with `Number.isFinite` and non-finite elevation is stored as `null` instead of `NaN`, preventing corrupt values in analysis stats and `calculateCumulativeDistances`. Verified with a standalone smoke test: valid coords parse, missing/garbage/out-of-range coords are skipped, and non-finite elevation becomes `null`.
+
+#### Related Issues
+None
+```
+### [BUG-021] Invalid timestamps produce `NaN` instead of `null`, corrupting analysis
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/analysis/analyzer.js`
+- **Environment:** All browsers
+
+#### Description
+`points[i].time ? new Date(points[i].time).getTime() : null` — a non-empty but unparseable time is truthy, so `new Date(...).getTime()` yields `NaN`, which is not `null`, so the sample is accepted and `timeDifference` becomes `NaN`. `initialTimeDifference` becomes `NaN`, stats are all `NaN`, the legend shows `+NaNs`, and `drawDataLines` feeds `NaN` into `moveTo`/`lineTo`, so the line is silently dropped.
+
+#### Steps to Reproduce
+1. Load a GPX with a `<time>` element that is garbage (e.g. `"not-a-date"`).
+2. Run analysis.
+
+#### Expected Behavior
+The track is treated as untimed (skipped).
+
+#### Actual Behavior
+`NaN` stats and an empty/invisible line.
+
+#### Proposed Fix
+Validate parsed times with `Number.isFinite` before accepting a sample; treat unparseable times as `null`.
+
+#### Resolution
+`interpolateTimeAtDistance` (at `js/analysis/analyzer.js`) now uses a `parsePointTime` helper that parses a point's time via `new Date(...).getTime()` and guards with `Number.isFinite`: unparseable times return `null` instead of `NaN`, so the sample is rejected (`time1 !== null && time2 !== null`) and `timeDifference` never becomes `NaN`. This prevents `NaN` from leaking into `initialTimeDifference`, `calculateTrackStats` (`average`/`maximum`/`minimum`), the legend, and `drawDataLines` (`moveTo`/`lineTo`). Verified with a standalone smoke test: valid ISO time parses, garbage/empty/missing times return `null`.
 
 #### Related Issues
 None
