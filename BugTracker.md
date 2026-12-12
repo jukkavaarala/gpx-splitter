@@ -60,32 +60,6 @@ Any additional information.
 
 ```markdown
 ```markdown
-### [BUG-019] No XML parse-error detection — corrupt files load as empty files
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/gpx/parser.js`
-- **Environment:** All browsers
-
-#### Description
-`DOMParser.parseFromString(..., "text/xml")` never throws; on malformed XML it returns a document containing a `<parsererror>` element (and zero `<trk>` elements). `parseGPX` does not check this, so a corrupt/non-GPX file is silently added to the app with 0 tracks and counted as loaded (`eventHandlers.js` increments `loadedCount` before any validation).
-
-#### Steps to Reproduce
-1. Load a file whose content is malformed XML (or HTML).
-
-#### Expected Behavior
-An alert naming the file.
-
-#### Actual Behavior
-A file appears in the list with no tracks, no error.
-
-#### Proposed Fix
-Inspect the document for `<parsererror>`/missing GPX root and throw a descriptive error so the existing `try/catch` in the upload handler shows the alert.
-
-#### Related Issues
-None
-```
 ```markdown
 ### [BUG-020] Invalid coordinates/elevations/times are not validated
 
@@ -2133,6 +2107,35 @@ Wrap the body in `try/finally` (or reset the flag in a `finally`) and surface th
 
 #### Resolution
 `updateTrackAnalysis` (at `js/events/eventHandlers.js`) now wraps its body in `try/catch/finally`: `isUpdatingAnalysis = false` is reset in `finally` so the flag never sticks on exception, and the `catch` block surfaces `Analysis failed: ${err.message}` instead of silently stopping. Verified with a standalone smoke test: a thrown error is caught, the message surfaces, and `isUpdatingAnalysis` is `false` after the throw.
+
+#### Related Issues
+None
+```
+### [BUG-019] No XML parse-error detection — corrupt files load as empty files
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/gpx/parser.js`
+- **Environment:** All browsers
+
+#### Description
+`DOMParser.parseFromString(..., "text/xml")` never throws; on malformed XML it returns a document containing a `<parsererror>` element (and zero `<trk>` elements). `parseGPX` does not check this, so a corrupt/non-GPX file is silently added to the app with 0 tracks and counted as loaded (`eventHandlers.js` increments `loadedCount` before any validation).
+
+#### Steps to Reproduce
+1. Load a file whose content is malformed XML (or HTML).
+
+#### Expected Behavior
+An alert naming the file.
+
+#### Actual Behavior
+A file appears in the list with no tracks, no error.
+
+#### Proposed Fix
+Inspect the document for `<parsererror>`/missing GPX root and throw a descriptive error so the existing `try/catch` in the upload handler shows the alert.
+
+#### Resolution
+`parseGPX` (at `js/gpx/parser.js`) now checks the parsed document before parsing tracks: after `parseFromString`, it inspects for `<parsererror>` (`xmlDoc.querySelector('parsererror')`) and throws `Malformed XML: ${parserError.textContent}`, and checks for a missing GPX root (`xmlDoc.querySelector('gpx')`) and throws `Not a GPX file`. These throws propagate to the upload handler's existing `try/catch` in `js/events/eventHandlers.js`, which alerts the file name instead of silently loading an empty file. Verified with a standalone smoke test: malformed XML throws `Malformed XML`, non-GPX throws `Not a GPX file`, valid GPX parses.
 
 #### Related Issues
 None

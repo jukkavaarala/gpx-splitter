@@ -14,7 +14,17 @@ import { createSmoothedPlaybackPoints } from '../utils/geometry.js';
 export function parseGPX(gpxContent) {
     const parser = new DOMParser();
     const xmlDoc = parser.parseFromString(gpxContent, "text/xml");
-    
+
+    // Detect malformed XML / non-GPX content before parsing tracks
+    const parserError = xmlDoc.querySelector('parsererror');
+    if (parserError) {
+        throw new Error(`Malformed XML: ${parserError.textContent}`);
+    }
+    const gpxRoot = xmlDoc.querySelector('gpx');
+    if (!gpxRoot) {
+        throw new Error('Not a GPX file');
+    }
+
     const tracks = parseTracks(xmlDoc);
     tracks.forEach(track => {
         track.playbackPoints = createSmoothedPlaybackPoints(
