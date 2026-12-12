@@ -59,61 +59,6 @@ Any additional information.
 
 
 ```markdown
-### [BUG-017] `calculateTimeDifferences` infinite-loops when overlapping distance is 0
-
-- **Status:** Open
-- **Severity:** Critical
-- **Priority:** P1
-- **Component/Area:** `js/analysis/analyzer.js`
-- **Environment:** All browsers
-
-#### Description
-`calculateTimeDifferences` computes `sampleInterval = maxDistance / PLAYBACK_CONFIG.SAMPLE_POINTS` and loops `for (let dist = 0; dist <= maxDistance; dist += sampleInterval)`. When either track has zero total distance (degenerate lap, zero-length track, identical points), `maxDistance` is 0, `sampleInterval` is 0, and the loop condition `dist <= 0` stays true forever — the main thread blocks and the whole UI (analysis button, visibility toggles, refresh) freezes.
-
-#### Steps to Reproduce
-1. Load two tracks where one has ~zero total distance (e.g. 2+ points at identical coordinates).
-2. Open analysis.
-
-#### Expected Behavior
-An error/empty result is shown.
-
-#### Actual Behavior
-The browser hangs.
-
-#### Proposed Fix
-Guard `maxDistance <= 0` / `sampleInterval <= 0` before the loop; return a distinct "no overlapping distance" result.
-
-#### Related Issues
-None
-```
-```markdown
-### [BUG-018] `isUpdatingAnalysis` is never reset on exception — analysis silently stops
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/events/eventHandlers.js` (`updateTrackAnalysis`)
-- **Environment:** All browsers
-
-#### Description
-`updateTrackAnalysis` sets `isUpdatingAnalysis = true` with no `try/finally`. Any throw inside `calculateTrackAnalysis`, `refreshUI()`, `drawAnalysisChart`, `updateAnalysisStats`, or `drawPlaybackMarkers` propagates out of `refreshUI()` (called from `handleToggleFile`/`handleRemoveFile`/`handleSetBaseline`/file-load paths) and leaves the flag stuck. From then on the auto-refresh guard silently returns and the explicit "Analyze Tracks" button silently no-ops.
-
-#### Steps to Reproduce
-1. Open analysis.
-2. Trigger an analysis path that throws (e.g. a degenerate GPX or a chart draw failure).
-
-#### Expected Behavior
-Analysis recovers and/or reports the error.
-
-#### Actual Behavior
-File list re-renders, analysis silently stops updating forever.
-
-#### Proposed Fix
-Wrap the body in `try/finally` (or reset the flag in a `finally`) and surface the error.
-
-#### Related Issues
-None
-```
 ```markdown
 ### [BUG-019] No XML parse-error detection — corrupt files load as empty files
 
@@ -2130,4 +2075,65 @@ Use `getTrackSegments`/`createTrackSegmentPoints` and search all tracks for the 
 
 #### Related Issues
 BUG-002
+```
+### [BUG-017] `calculateTimeDifferences` infinite-loops when overlapping distance is 0
+
+- **Status:** Fixed
+- **Severity:** Critical
+- **Priority:** P1
+- **Component/Area:** `js/analysis/analyzer.js`
+- **Environment:** All browsers
+
+#### Description
+`calculateTimeDifferences` computes `sampleInterval = maxDistance / PLAYBACK_CONFIG.SAMPLE_POINTS` and loops `for (let dist = 0; dist <= maxDistance; dist += sampleInterval)`. When either track has zero total distance (degenerate lap, zero-length track, identical points), `maxDistance` is 0, `sampleInterval` is 0, and the loop condition `dist <= 0` stays true forever — the main thread blocks and the whole UI (analysis button, visibility toggles, refresh) freezes.
+
+#### Steps to Reproduce
+1. Load two tracks where one has ~zero total distance (e.g. 2+ points at identical coordinates).
+2. Open analysis.
+
+#### Expected Behavior
+An error/empty result is shown.
+
+#### Actual Behavior
+The browser hangs.
+
+#### Proposed Fix
+Guard `maxDistance <= 0` / `sampleInterval <= 0` before the loop; return a distinct "no overlapping distance" result.
+
+#### Resolution
+`calculateTimeDifferences` now guards against degenerate tracks before the sampling loop: `if (maxDistance <= 0 || sampleInterval <= 0) { return []; }` at `js/analysis/analyzer.js`. Zero or negative overlapping distance returns an empty result instead of looping forever, so the UI no longer freezes. Verified with a standalone smoke test: zero/negative inputs return `[]`, normal input returns 101 samples, and the guard prevents the infinite loop.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-018] `isUpdatingAnalysis` is never reset on exception — analysis silently stops
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/events/eventHandlers.js` (`updateTrackAnalysis`)
+- **Environment:** All browsers
+
+#### Description
+`updateTrackAnalysis` sets `isUpdatingAnalysis = true` with no `try/finally`. Any throw inside `calculateTrackAnalysis`, `refreshUI()`, `drawAnalysisChart`, `updateAnalysisStats`, or `drawPlaybackMarkers` propagates out of `refreshUI()` (called from `handleToggleFile`/`handleRemoveFile`/`handleSetBaseline`/file-load paths) and leaves the flag stuck. From then on the auto-refresh guard silently returns and the explicit "Analyze Tracks" button silently no-ops.
+
+#### Steps to Reproduce
+1. Open analysis.
+2. Trigger an analysis path that throws (e.g. a degenerate GPX or a chart draw failure).
+
+#### Expected Behavior
+Analysis recovers and/or reports the error.
+
+#### Actual Behavior
+File list re-renders, analysis silently stops updating forever.
+
+#### Proposed Fix
+Wrap the body in `try/finally` (or reset the flag in a `finally`) and surface the error.
+
+#### Resolution
+`updateTrackAnalysis` (at `js/events/eventHandlers.js`) now wraps its body in `try/catch/finally`: `isUpdatingAnalysis = false` is reset in `finally` so the flag never sticks on exception, and the `catch` block surfaces `Analysis failed: ${err.message}` instead of silently stopping. Verified with a standalone smoke test: a thrown error is caught, the message surfaces, and `isUpdatingAnalysis` is `false` after the throw.
+
+#### Related Issues
+None
 ```

@@ -173,6 +173,10 @@ function calculateTimeDifferences(baselineTrack, comparisonTrack, baselineDistan
     const sampleInterval = maxDistance / PLAYBACK_CONFIG.SAMPLE_POINTS;
     let initialTimeDifference = null;
     
+    if (maxDistance <= 0 || sampleInterval <= 0) {
+        return [];
+    }
+    
     for (let dist = 0; dist <= maxDistance; dist += sampleInterval) {
         const baselineTime = interpolateTimeAtDistance(baselineTrack.points, baselineDistances, dist);
         const comparisonTime = interpolateTimeAtDistance(comparisonTrack.points, comparisonDistances, dist);

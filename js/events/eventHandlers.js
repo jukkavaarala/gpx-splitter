@@ -516,58 +516,62 @@ function updateTrackAnalysis(isExplicit = true) {
     if (isUpdatingAnalysis) return;
     isUpdatingAnalysis = true;
 
-    const result = calculateTrackAnalysis(lineManager.getStartLine(), lineManager.getFinishLine());
+    try {
+        const result = calculateTrackAnalysis(lineManager.getStartLine(), lineManager.getFinishLine());
 
-    if (!result.success) {
-        if (isExplicit) {
-            showAnalysisError(result.message);
-        } else {
-            showAnalysisInlineError(result.message);
+        if (!result.success) {
+            if (isExplicit) {
+                showAnalysisError(result.message);
+            } else {
+                showAnalysisInlineError(result.message);
+            }
+            isUpdatingAnalysis = false;
+            return;
         }
-        isUpdatingAnalysis = false;
-        return;
-    }
 
-    const baselineLapNumber = result.baseline.lapNumber ?? null;
-    setBaselineSelection(
-        result.baseline.fileId,
-        result.baseline.trackIndex,
-        baselineLapNumber
-    );
-    refreshUI();
+        const baselineLapNumber = result.baseline.lapNumber ?? null;
+        setBaselineSelection(
+            result.baseline.fileId,
+            result.baseline.trackIndex,
+            baselineLapNumber
+        );
+        refreshUI();
 
-    showAnalysisPanel();
-    updateAnalysisInfo(result);
+        showAnalysisPanel();
+        updateAnalysisInfo(result);
 
-    const canvas = document.getElementById('differenceChart');
-    if (canvas) {
-        currentAnalysisChart = drawAnalysisChart(result, canvas);
+        const canvas = document.getElementById('differenceChart');
+        if (canvas) {
+            currentAnalysisChart = drawAnalysisChart(result, canvas);
 
-        // Add click handler for seeking
-        if (!canvas.hasClickListener) {
-            canvas.addEventListener('click', function(e) {
-                const distance = handleChartClick(e, currentAnalysisChart);
-                if (distance !== null) {
-                    seekPlaybackToDistance(distance);
-                    updatePlaybackProgress();
+            // Add click handler for seeking
+            if (!canvas.hasClickListener) {
+                canvas.addEventListener('click', function(e) {
+                    const distance = handleChartClick(e, currentAnalysisChart);
+                    if (distance !== null) {
+                        seekPlaybackToDistance(distance);
+                        updatePlaybackProgress();
 
-                    if (currentAnalysisChart) {
-                        drawPlaybackMarkers(currentAnalysisChart);
+                        if (currentAnalysisChart) {
+                            drawPlaybackMarkers(currentAnalysisChart);
+                        }
                     }
-                }
-            });
-            canvas.hasClickListener = true;
-            canvas.style.cursor = 'pointer';
+                });
+                canvas.hasClickListener = true;
+                canvas.style.cursor = 'pointer';
+            }
         }
+
+        updateAnalysisStats(result);
+
+        if (currentAnalysisChart && playbackState.tracks.length > 0) {
+            drawPlaybackMarkers(currentAnalysisChart);
+        }
+    } catch (err) {
+        showAnalysisError(`Analysis failed: ${err.message}`);
+    } finally {
+        isUpdatingAnalysis = false;
     }
-
-    updateAnalysisStats(result);
-
-    if (currentAnalysisChart && playbackState.tracks.length > 0) {
-        drawPlaybackMarkers(currentAnalysisChart);
-    }
-
-    isUpdatingAnalysis = false;
 }
 
 /**
