@@ -724,6 +724,22 @@ function stopPlayback() {
 }
 
 /**
+ * BUG-024: find the last point whose timestamp is <= targetTime.
+ * Advances multiple points per frame so high-speed playback keeps pace.
+ */
+function advanceToTime(track, targetTime) {
+    let targetIndex = track.currentPointIndex;
+    for (let i = track.currentPointIndex; i <= track.endIndex; i++) {
+        const point = track.points[i];
+        const pointTime = point?.time ? Date.parse(point.time) : NaN;
+        if (Number.isFinite(pointTime) && pointTime <= targetTime) {
+            targetIndex = i;
+        }
+    }
+    return targetIndex;
+}
+
+/**
  * Animate playback (main animation loop)
  */
 function animatePlayback() {
@@ -798,7 +814,14 @@ function animatePlayback() {
                 if (track.usingInterpolatedStart) {
                     track.usingInterpolatedStart = false;
                 } else {
-                    track.currentPointIndex++;
+                    // BUG-024: advance to the last point whose timestamp <= realElapsed
+                    const realElapsed = ((now - track.startTime) - track.pausedTime) * playbackState.speed;
+                    const targetTime = track.trackStartTime !== null ? track.trackStartTime + realElapsed : null;
+                    if (targetTime !== null) {
+                        track.currentPointIndex = Math.min(advanceToTime(track, targetTime), track.endIndex);
+                    } else {
+                        track.currentPointIndex++;
+                    }
                 }
                 
                 if (isTrackVisible) hasActiveMarkers = true;

@@ -64,35 +64,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-024] Animation loop advances at most one point per frame — caps effective speed
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/events/eventHandlers.js` (`animatePlayback`)
-- **Environment:** All browsers
-
-#### Description
-Each animation frame can advance at most one point, regardless of how far ahead the timestamp gate is satisfied. At 10x speed with smoothing (~4× points), the marker advances ~60 points/s and the track finishes far slower than the intended realtime pace. Even at 1x with smoothing, a track with ~5,760 smoothed points needs ~96 s at 60 fps vs ~60 s intended.
-
-#### Steps to Reproduce
-1. Load a track with ~1,440 GPS points (≈5,760 smoothed points).
-2. Set speed to 10x.
-3. Start playback and time it.
-
-#### Expected Behavior
-Track completes in ~6 s (10x).
-
-#### Actual Behavior
-Marker crawls at one point per frame; track completes in ~96 s.
-
-#### Proposed Fix
-Advance `currentPointIndex` to the last point whose timestamp is `<= realElapsed` (or advance multiple points per frame), not one per frame.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-025] Removing a file mid-playback leaks its marker
 
 - **Status:** Open
@@ -2148,6 +2119,38 @@ Keep `usingInterpolatedStart = false` after a seek (don't re-enable it in the fi
 
 #### Resolution
 The first-point branch (at `js/events/eventHandlers.js`) now guards the interpolated-start re-enable on `track.currentPointIndex === track.startIndex`: `track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine && track.currentPointIndex === track.startIndex)`. When playback starts at the start index the flag re-enables (normal start); after a seek (`currentPointIndex` advanced past `startIndex`) the flag stays `false`, so `updateTrackPosition` returns the seeked point immediately instead of the interpolated start line. Seek-to-progress-0 (which lands at `startIndex`) still re-enables, matching the seek functions' `percent === 0` case. Verified with a standalone smoke test: normal start → `true`; seek to ~50% → `false`; no interpolated config → `false`; seek to 0% → `true`.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-024] Animation loop advances at most one point per frame — caps effective speed
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/events/eventHandlers.js` (`animatePlayback`)
+- **Environment:** All browsers
+
+#### Description
+Each animation frame can advance at most one point, regardless of how far ahead the timestamp gate is satisfied. At 10x speed with smoothing (~4× points), the marker advances ~60 points/s and the track finishes far slower than the intended realtime pace. Even at 1x with smoothing, a track with ~5,760 smoothed points needs ~96 s at 60 fps vs ~60 s intended.
+
+#### Steps to Reproduce
+1. Load a track with ~1,440 GPS points (≈5,760 smoothed points).
+2. Set speed to 10x.
+3. Start playback and time it.
+
+#### Expected Behavior
+Track completes in ~6 s (10x).
+
+#### Actual Behavior
+Marker crawls at one point per frame; track completes in ~96 s.
+
+#### Proposed Fix
+Advance `currentPointIndex` to the last point whose timestamp is `<= realElapsed` (or advance multiple points per frame), not one per frame.
+
+#### Resolution
+`animatePlayback` (at `js/events/eventHandlers.js`) now uses an `advanceToTime` helper that scans points from `currentPointIndex` to `endIndex` and returns the last index whose timestamp is `<= targetTime`. In the advance branch, when `track.trackStartTime` is finite, `targetTime = track.trackStartTime + realElapsed` and `currentPointIndex = Math.min(advanceToTime(track, targetTime), track.endIndex)`, so high-speed playback advances multiple points per frame instead of one. When timestamps are missing (`trackStartTime === null`), it falls back to `currentPointIndex++`. Verified with a standalone smoke test: realElapsed 2500 → index 2; 4000 → index 4 (last); beyond endIndex → capped at 4; no timestamps → stays at currentPointIndex.
 
 #### Related Issues
 None
