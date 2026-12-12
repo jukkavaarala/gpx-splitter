@@ -61,32 +61,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-020] Invalid coordinates/elevations/times are not validated
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P1
-- **Component/Area:** `js/gpx/parser.js`
-- **Environment:** All browsers
-
-#### Description
-`parseFloat(point.getAttribute('lat'))` yields `NaN` for missing/invalid attributes; the point is pushed anyway. `elevation: ele ? parseFloat(ele) : null` turns `"abc"` into `NaN`. `time` is never validated. Waypoint coordinates are equally unvalidated. `NaN` points propagate into `L.polyline`, `L.circleMarker`, `getVisibleBounds` → `L.latLngBounds`, `calculateCumulativeDistances`, and analysis stats — corrupting or throwing inside Leaflet/analysis.
-
-#### Steps to Reproduce
-1. Load a GPX whose `<trkpt lat="...">` is missing/garbage (or `<ele>abc</ele>`).
-
-#### Expected Behavior
-Invalid points are filtered or flagged.
-
-#### Actual Behavior
-Polyline/marker rendering and fitBounds misbehave; analysis/chart receive `NaN` distances/times.
-
-#### Proposed Fix
-Filter points with non-finite/out-of-range lat/lon; validate `time` parseability; treat non-finite `ele` as `null`.
-
-#### Related Issues
-None
-```
 ```markdown
 ### [BUG-021] Invalid timestamps produce `NaN` instead of `null`, corrupting analysis
 
@@ -2136,6 +2110,35 @@ Inspect the document for `<parsererror>`/missing GPX root and throw a descriptiv
 
 #### Resolution
 `parseGPX` (at `js/gpx/parser.js`) now checks the parsed document before parsing tracks: after `parseFromString`, it inspects for `<parsererror>` (`xmlDoc.querySelector('parsererror')`) and throws `Malformed XML: ${parserError.textContent}`, and checks for a missing GPX root (`xmlDoc.querySelector('gpx')`) and throws `Not a GPX file`. These throws propagate to the upload handler's existing `try/catch` in `js/events/eventHandlers.js`, which alerts the file name instead of silently loading an empty file. Verified with a standalone smoke test: malformed XML throws `Malformed XML`, non-GPX throws `Not a GPX file`, valid GPX parses.
+
+#### Related Issues
+None
+```
+### [BUG-020] Invalid coordinates/elevations/times are not validated
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P1
+- **Component/Area:** `js/gpx/parser.js`
+- **Environment:** All browsers
+
+#### Description
+`parseFloat(point.getAttribute('lat'))` yields `NaN` for missing/invalid attributes; the point is pushed anyway. `elevation: ele ? parseFloat(ele) : null` turns `"abc"` into `NaN`. `time` is never validated. Waypoint coordinates are equally unvalidated. `NaN` points propagate into `L.polyline`, `L.circleMarker`, `getVisibleBounds` → `L.latLngBounds`, `calculateCumulativeDistances`, and analysis stats — corrupting or throwing inside Leaflet/analysis.
+
+#### Steps to Reproduce
+1. Load a GPX whose `<trkpt lat="...">` is missing/garbage (or `<ele>abc</ele>`).
+
+#### Expected Behavior
+Invalid points are filtered or flagged.
+
+#### Actual Behavior
+Polyline/marker rendering and fitBounds misbehave; analysis/chart receive `NaN` distances/times.
+
+#### Proposed Fix
+Filter points with non-finite/out-of-range lat/lon; validate `time` parseability; treat non-finite `ele` as `null`.
+
+#### Resolution
+`parseTracks`, `parseRoutes`, and `parseWaypoints` (at `js/gpx/parser.js`) now validate coordinates before pushing points: each point is skipped (`continue`) when `lat`/`lng` are non-finite or out-of-range (`lat < -90 || lat > 90 || lng < -180 || lng > 180`), so `NaN`/garbage coordinates never reach `L.polyline`, `L.circleMarker`, `getVisibleBounds`, or `L.latLngBounds`. For track elevation, `parseFloat(ele)` is guarded with `Number.isFinite` and non-finite elevation is stored as `null` instead of `NaN`, preventing corrupt values in analysis stats and `calculateCumulativeDistances`. Verified with a standalone smoke test: valid coords parse, missing/garbage/out-of-range coords are skipped, and non-finite elevation becomes `null`.
 
 #### Related Issues
 None

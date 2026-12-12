@@ -61,13 +61,21 @@ function parseTracks(xmlDoc) {
                 const point = points[k];
                 const lat = parseFloat(point.getAttribute('lat'));
                 const lng = parseFloat(point.getAttribute('lon'));
+                // BUG-020: skip non-finite/out-of-range coordinates
+                if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+                    lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                    continue;
+                }
                 const ele = point.getElementsByTagName('ele')[0]?.textContent;
+                const elevation = ele ? parseFloat(ele) : null;
+                // BUG-020: treat non-finite elevation as null
+                const safeElevation = Number.isFinite(elevation) ? elevation : null;
                 const time = point.getElementsByTagName('time')[0]?.textContent;
                 
                 trackPoints.push({
                     lat: lat,
                     lng: lng,
-                    elevation: ele ? parseFloat(ele) : null,
+                    elevation: safeElevation,
                     time: time
                 });
             }
@@ -104,7 +112,11 @@ function parseRoutes(xmlDoc) {
             const point = points[j];
             const lat = parseFloat(point.getAttribute('lat'));
             const lng = parseFloat(point.getAttribute('lon'));
-            
+            // BUG-020: skip non-finite/out-of-range coordinates
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+                lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                continue;
+            }
             routePoints.push({ lat: lat, lng: lng });
         }
         
@@ -132,6 +144,11 @@ function parseWaypoints(xmlDoc) {
         const waypoint = wptElements[i];
         const lat = parseFloat(waypoint.getAttribute('lat'));
         const lng = parseFloat(waypoint.getAttribute('lon'));
+        // BUG-020: skip non-finite/out-of-range coordinates
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+            lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            continue;
+        }
         const name = waypoint.getElementsByTagName('name')[0]?.textContent || `Waypoint ${i + 1}`;
         const desc = waypoint.getElementsByTagName('desc')[0]?.textContent || '';
         
