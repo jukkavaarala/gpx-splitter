@@ -755,7 +755,9 @@ function animatePlayback() {
                 track.startTime = now;
                 track.fallbackElapsed = 0;
                 
-                track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine);
+                // BUG-023: only re-enable interpolated start when playback starts at the
+                // start index; after a seek the marker must stay at the seeked point.
+                track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine && track.currentPointIndex === track.startIndex);
                 const position = updateTrackPosition(track);
                 createTrackPlaybackMarker(track, position.lat, position.lng, playbackLayer);
                 

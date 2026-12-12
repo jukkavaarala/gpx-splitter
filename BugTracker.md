@@ -64,36 +64,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-023] Seek re-enables the interpolated start — marker jumps back to start line
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/events/eventHandlers.js`, `js/playback/playbackManager.js`
-- **Environment:** All browsers
-
-#### Description
-Both seek functions reset `track.usingInterpolatedStart = false` (except at progress 0) but also reset `track.startTime = null`. On the next frame the first-point branch fires (`track.startTime === null`) and unconditionally re-enables `usingInterpolatedStart` from the track config, ignoring the seek. `updateTrackPosition()` then returns the interpolated start line for up to 500 ms before the marker snaps to the seeked point.
-
-#### Steps to Reproduce
-1. Load a GPX that crosses the start line (interpolated start).
-2. Start playback.
-3. Drag the progress slider (or click the chart) to ~50%.
-4. Observe the marker.
-
-#### Expected Behavior
-Marker immediately sits at the 50% point.
-
-#### Actual Behavior
-Marker jumps back to the interpolated start line, waits ~500 ms, then snaps to the 50% position.
-
-#### Proposed Fix
-Keep `usingInterpolatedStart = false` after a seek (don't re-enable it in the first-point branch when the seek has already happened).
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-024] Animation loop advances at most one point per frame — caps effective speed
 
 - **Status:** Open
@@ -2145,6 +2115,39 @@ Keep the stored selection intact when the baseline is unavailable; surface an in
 
 #### Resolution
 `findBaselineTrack` (at `js/analysis/analyzer.js`) now tracks a `baselineFound` flag: it is `true` only when the stored baseline selection (fileId/trackIndex/lapNumber) is matched among `visibleTracks`, and `false` when the baseline falls back to `visibleTracks[0]`. `calculateTrackAnalysis` propagates `baselineFound` into `result.baseline`. `updateTrackAnalysis` (at `js/events/eventHandlers.js`) guards `setBaselineSelection` on `result.baseline.baselineFound`: when the baseline is unavailable it skips overwriting the stored selection and instead surfaces an inline `showAnalysisInlineError('Baseline unavailable')` note, so the user's original choice is preserved. Verified with a standalone smoke test: matched baseline → `baselineFound: true` + `setBaselineSelection`; unavailable baseline → `baselineFound: false` + inline note, stored selection kept.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-023] Seek re-enables the interpolated start — marker jumps back to start line
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/events/eventHandlers.js`, `js/playback/playbackManager.js`
+- **Environment:** All browsers
+
+#### Description
+Both seek functions reset `track.usingInterpolatedStart = false` (except at progress 0) but also reset `track.startTime = null`. On the next frame the first-point branch fires (`track.startTime === null`) and unconditionally re-enables `usingInterpolatedStart` from the track config, ignoring the seek. `updateTrackPosition()` then returns the interpolated start line for up to 500 ms before the marker snaps to the seeked point.
+
+#### Steps to Reproduce
+1. Load a GPX that crosses the start line (interpolated start).
+2. Start playback.
+3. Drag the progress slider (or click the chart) to ~50%.
+4. Observe the marker.
+
+#### Expected Behavior
+Marker immediately sits at the 50% point.
+
+#### Actual Behavior
+Marker jumps back to the interpolated start line, waits ~500 ms, then snaps to the 50% position.
+
+#### Proposed Fix
+Keep `usingInterpolatedStart = false` after a seek (don't re-enable it in the first-point branch when the seek has already happened).
+
+#### Resolution
+The first-point branch (at `js/events/eventHandlers.js`) now guards the interpolated-start re-enable on `track.currentPointIndex === track.startIndex`: `track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine && track.currentPointIndex === track.startIndex)`. When playback starts at the start index the flag re-enables (normal start); after a seek (`currentPointIndex` advanced past `startIndex`) the flag stays `false`, so `updateTrackPosition` returns the seeked point immediately instead of the interpolated start line. Seek-to-progress-0 (which lands at `startIndex`) still re-enables, matching the seek functions' `percent === 0` case. Verified with a standalone smoke test: normal start → `true`; seek to ~50% → `false`; no interpolated config → `false`; seek to 0% → `true`.
 
 #### Related Issues
 None
