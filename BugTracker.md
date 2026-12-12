@@ -64,35 +64,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-025] Removing a file mid-playback leaks its marker
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/events/eventHandlers.js`, `js/gpx/fileManager.js`
-- **Environment:** All browsers
-
-#### Description
-`handleRemoveFile` calls `removeGpxFile()` and `refreshUI()` but never removes the track's `track.marker` from the playback layer and never calls `updatePlaybackMarkerVisibility()` (only `handleToggleFile` does). `playbackState.tracks` retains the stale track, so its marker stays on the map with a stale popup until Stop is pressed.
-
-#### Steps to Reproduce
-1. Start playback with 2+ visible tracks.
-2. Remove one file mid-playback.
-3. Observe the map.
-
-#### Expected Behavior
-The removed file's marker disappears immediately.
-
-#### Actual Behavior
-Marker (and popup) persist on the map; the track idles in the loop and is only cleaned up on Stop.
-
-#### Proposed Fix
-Remove the track's marker (and popup) and call `updatePlaybackMarkerVisibility()` on file removal.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-026] File upload skips `refreshUI()` when any file is invalid or fails to parse
 
 - **Status:** Open
@@ -2151,6 +2122,38 @@ Advance `currentPointIndex` to the last point whose timestamp is `<= realElapsed
 
 #### Resolution
 `animatePlayback` (at `js/events/eventHandlers.js`) now uses an `advanceToTime` helper that scans points from `currentPointIndex` to `endIndex` and returns the last index whose timestamp is `<= targetTime`. In the advance branch, when `track.trackStartTime` is finite, `targetTime = track.trackStartTime + realElapsed` and `currentPointIndex = Math.min(advanceToTime(track, targetTime), track.endIndex)`, so high-speed playback advances multiple points per frame instead of one. When timestamps are missing (`trackStartTime === null`), it falls back to `currentPointIndex++`. Verified with a standalone smoke test: realElapsed 2500 → index 2; 4000 → index 4 (last); beyond endIndex → capped at 4; no timestamps → stays at currentPointIndex.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-025] Removing a file mid-playback leaks its marker
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/events/eventHandlers.js`, `js/gpx/fileManager.js`
+- **Environment:** All browsers
+
+#### Description
+`handleRemoveFile` calls `removeGpxFile()` and `refreshUI()` but never removes the track's `track.marker` from the playback layer and never calls `updatePlaybackMarkerVisibility()` (only `handleToggleFile` does). `playbackState.tracks` retains the stale track, so its marker stays on the map with a stale popup until Stop is pressed.
+
+#### Steps to Reproduce
+1. Start playback with 2+ visible tracks.
+2. Remove one file mid-playback.
+3. Observe the map.
+
+#### Expected Behavior
+The removed file's marker disappears immediately.
+
+#### Actual Behavior
+Marker (and popup) persist on the map; the track idles in the loop and is only cleaned up on Stop.
+
+#### Proposed Fix
+Remove the track's marker (and popup) and call `updatePlaybackMarkerVisibility()` on file removal.
+
+#### Resolution
+`handleRemoveFile` (at `js/events/eventHandlers.js`) now calls `updatePlaybackMarkerVisibility(playbackLayer)` after `removeGpxFile` — the removed file is gone from `gpxFiles`, so the visibility pass drops the stale track's marker from `playbackLayer` — then filters `playbackState.tracks` to remove the stale track, then `refreshUI()`. The order matters: visibility runs while the track is still in `playbackState.tracks` (so its marker is processed), and the track is filtered out afterwards so the animation loop no longer idles on it. Verified with a standalone smoke test: removing file B → tracks = ['A'], layers = ['markerA'] (markerB removed).
 
 #### Related Issues
 None

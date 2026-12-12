@@ -364,6 +364,9 @@ function setupFileListHandlers() {
     
     window.handleRemoveFile = (fileId) => {
         removeGpxFile(fileId, map);
+        // BUG-025: drop markers for removed file (file is gone from gpxFiles, so updatePlaybackMarkerVisibility removes them)
+        updatePlaybackMarkerVisibility(playbackLayer);
+        playbackState.tracks = playbackState.tracks.filter(track => track.fileId !== fileId);
         refreshUI();
     };
     
