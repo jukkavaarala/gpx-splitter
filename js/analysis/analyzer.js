@@ -25,7 +25,7 @@ export function calculateTrackAnalysis(startLine, finishLine) {
     }
     
     // Find the baseline track
-    const { baselineTrack, baselineIndex } = findBaselineTrack(visibleTracks);
+    const { baselineTrack, baselineIndex, baselineFound } = findBaselineTrack(visibleTracks);
     
     // Get comparison tracks
     const comparisonTracks = visibleTracks.filter((_, index) => index !== baselineIndex);
@@ -62,7 +62,9 @@ export function calculateTrackAnalysis(startLine, finishLine) {
             fileId: baselineTrack.fileId,
             trackIndex: baselineTrack.trackIndex,
             lapNumber: baselineTrack.lapNumber,
-            points: baselineTrack.points
+            points: baselineTrack.points,
+            // BUG-022: flag indicating the stored baseline was matched (vs. fallback)
+            baselineFound
         },
         comparisons: analysisResults
     };
@@ -132,6 +134,8 @@ function findBaselineTrack(visibleTracks) {
     const baseline = getBaselineSelection();
     let baselineTrack = null;
     let baselineIndex = -1;
+    // BUG-022: track whether the stored baseline selection was matched
+    let baselineFound = false;
     
     if (baseline.fileId !== null) {
         for (let i = 0; i < visibleTracks.length; i++) {
@@ -145,6 +149,7 @@ function findBaselineTrack(visibleTracks) {
                 if (lapMatches) {
                     baselineTrack = track;
                     baselineIndex = i;
+                    baselineFound = true;
                     break;
                 }
             }
@@ -157,7 +162,7 @@ function findBaselineTrack(visibleTracks) {
         baselineIndex = 0;
     }
     
-    return { baselineTrack, baselineIndex };
+    return { baselineTrack, baselineIndex, baselineFound };
 }
 
 /**

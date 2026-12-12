@@ -63,34 +63,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-022] Baseline selection silently falls back and is permanently overwritten
-
-- **Status:** Open
-- **Severity:** High
-- **Priority:** P2
-- **Component/Area:** `js/analysis/analyzer.js` (`findBaselineTrack`)
-- **Environment:** All browsers
-
-#### Description
-If the user's selected baseline file is hidden/removed, `findBaselineTrack` silently uses `visibleTracks[0]` (no warning). `updateTrackAnalysis` then writes that fallback into the stored baseline selection, so the user's original choice is lost — after the baseline file is re-shown, the analysis keeps using the fallback and the file-list baseline highlight is wrong.
-
-#### Steps to Reproduce
-1. Set track A as baseline.
-2. Hide track A (analysis panel open).
-3. Re-show track A.
-
-#### Expected Behavior
-Baseline remains track A (or a visible "baseline unavailable" state).
-
-#### Actual Behavior
-Baseline jumps to the first visible track and never returns to A.
-
-#### Proposed Fix
-Keep the stored selection intact when the baseline is unavailable; surface an inline "baseline unavailable" note instead of overwriting it.
-
-#### Related Issues
-None
-```
 ```markdown
 ### [BUG-023] Seek re-enables the interpolated start — marker jumps back to start line
 
@@ -2142,6 +2114,37 @@ Validate parsed times with `Number.isFinite` before accepting a sample; treat un
 
 #### Resolution
 `interpolateTimeAtDistance` (at `js/analysis/analyzer.js`) now uses a `parsePointTime` helper that parses a point's time via `new Date(...).getTime()` and guards with `Number.isFinite`: unparseable times return `null` instead of `NaN`, so the sample is rejected (`time1 !== null && time2 !== null`) and `timeDifference` never becomes `NaN`. This prevents `NaN` from leaking into `initialTimeDifference`, `calculateTrackStats` (`average`/`maximum`/`minimum`), the legend, and `drawDataLines` (`moveTo`/`lineTo`). Verified with a standalone smoke test: valid ISO time parses, garbage/empty/missing times return `null`.
+
+#### Related Issues
+None
+```
+### [BUG-022] Baseline selection silently falls back and is permanently overwritten
+
+- **Status:** Fixed
+- **Severity:** High
+- **Priority:** P2
+- **Component/Area:** `js/analysis/analyzer.js` (`findBaselineTrack`)
+- **Environment:** All browsers
+
+#### Description
+If the user's selected baseline file is hidden/removed, `findBaselineTrack` silently uses `visibleTracks[0]` (no warning). `updateTrackAnalysis` then writes that fallback into the stored baseline selection, so the user's original choice is lost — after the baseline file is re-shown, the analysis keeps using the fallback and the file-list baseline highlight is wrong.
+
+#### Steps to Reproduce
+1. Set track A as baseline.
+2. Hide track A (analysis panel open).
+3. Re-show track A.
+
+#### Expected Behavior
+Baseline remains track A (or a visible "baseline unavailable" state).
+
+#### Actual Behavior
+Baseline jumps to the first visible track and never returns to A.
+
+#### Proposed Fix
+Keep the stored selection intact when the baseline is unavailable; surface an inline "baseline unavailable" note instead of overwriting it.
+
+#### Resolution
+`findBaselineTrack` (at `js/analysis/analyzer.js`) now tracks a `baselineFound` flag: it is `true` only when the stored baseline selection (fileId/trackIndex/lapNumber) is matched among `visibleTracks`, and `false` when the baseline falls back to `visibleTracks[0]`. `calculateTrackAnalysis` propagates `baselineFound` into `result.baseline`. `updateTrackAnalysis` (at `js/events/eventHandlers.js`) guards `setBaselineSelection` on `result.baseline.baselineFound`: when the baseline is unavailable it skips overwriting the stored selection and instead surfaces an inline `showAnalysisInlineError('Baseline unavailable')` note, so the user's original choice is preserved. Verified with a standalone smoke test: matched baseline → `baselineFound: true` + `setBaselineSelection`; unavailable baseline → `baselineFound: false` + inline note, stored selection kept.
 
 #### Related Issues
 None

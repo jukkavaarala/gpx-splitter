@@ -529,12 +529,18 @@ function updateTrackAnalysis(isExplicit = true) {
             return;
         }
 
-        const baselineLapNumber = result.baseline.lapNumber ?? null;
-        setBaselineSelection(
-            result.baseline.fileId,
-            result.baseline.trackIndex,
-            baselineLapNumber
-        );
+        // BUG-022: keep the stored baseline selection when it is unavailable
+        if (result.baseline.baselineFound) {
+            const baselineLapNumber = result.baseline.lapNumber ?? null;
+            setBaselineSelection(
+                result.baseline.fileId,
+                result.baseline.trackIndex,
+                baselineLapNumber
+            );
+        } else {
+            // Baseline file is hidden/removed: surface inline note, keep stored selection
+            showAnalysisInlineError('Baseline unavailable');
+        }
         refreshUI();
 
         showAnalysisPanel();
