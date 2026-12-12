@@ -109,6 +109,18 @@ function setupFileUploadHandlers() {
         const files = Array.from(e.target.files);
         let loadedCount = 0;
         
+        // BUG-026: count completion in every path (success, parse failure, invalid file) so refreshUI runs
+        const markLoaded = () => {
+            loadedCount++;
+            if (loadedCount === files.length) {
+                refreshUI();
+                const fileList = document.getElementById('gpxFileList');
+                if (fileList?.classList.contains('hidden')) {
+                    toggleFileListPanel();
+                }
+            }
+        };
+        
         files.forEach(file => {
             if (file && file.name.toLowerCase().endsWith('.gpx')) {
                 const reader = new FileReader();
@@ -117,25 +129,17 @@ function setupFileUploadHandlers() {
                         const gpxContent = event.target.result;
                         const gpxData = parseGPX(gpxContent);
                         addGpxFile(file.name, gpxData, map);
-                        
-                        loadedCount++;
-                        if (loadedCount === files.length) {
-                            refreshUI();
-                            
-                            // Show file list if hidden
-                            const fileList = document.getElementById('gpxFileList');
-                            if (fileList?.classList.contains('hidden')) {
-                                toggleFileListPanel();
-                            }
-                        }
+                        markLoaded();
                     } catch (error) {
                         alert(`Error parsing GPX file ${file.name}: ${error.message}`);
                         console.error('GPX parsing error:', error);
+                        markLoaded();
                     }
                 };
                 reader.readAsText(file);
             } else {
                 alert(`Invalid file: ${file.name}. Please select GPX files only.`);
+                markLoaded();
             }
         });
         

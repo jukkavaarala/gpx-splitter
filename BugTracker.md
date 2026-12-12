@@ -64,33 +64,6 @@ Any additional information.
 ```markdown
 ```markdown
 ```markdown
-### [BUG-026] File upload skips `refreshUI()` when any file is invalid or fails to parse
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P3
-- **Component/Area:** `js/events/eventHandlers.js` (`setupFileUploadHandlers`)
-- **Environment:** All browsers
-
-#### Description
-`loadedCount` is only incremented inside the `try` after `addGpxFile` succeeds. Non-`.gpx` files alert but never increment, and parse failures also never increment, so `loadedCount === files.length` never becomes true — `refreshUI()` never runs and the file list never opens/refreshes, even though files were added to the map.
-
-#### Steps to Reproduce
-1. Select one valid `.gpx` and one `.txt` file (or a `.gpx` that throws in `parseGPX`).
-
-#### Expected Behavior
-Both valid files are added, list refreshes, panel opens.
-
-#### Actual Behavior
-Tracks appear on the map but the file list stays hidden/stale until some unrelated action triggers `refreshUI`.
-
-#### Proposed Fix
-Increment `loadedCount` (or count completion) in the alert/catch paths too.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-027] Speed change while paused causes a position jump
 
 - **Status:** Open
@@ -2154,6 +2127,36 @@ Remove the track's marker (and popup) and call `updatePlaybackMarkerVisibility()
 
 #### Resolution
 `handleRemoveFile` (at `js/events/eventHandlers.js`) now calls `updatePlaybackMarkerVisibility(playbackLayer)` after `removeGpxFile` — the removed file is gone from `gpxFiles`, so the visibility pass drops the stale track's marker from `playbackLayer` — then filters `playbackState.tracks` to remove the stale track, then `refreshUI()`. The order matters: visibility runs while the track is still in `playbackState.tracks` (so its marker is processed), and the track is filtered out afterwards so the animation loop no longer idles on it. Verified with a standalone smoke test: removing file B → tracks = ['A'], layers = ['markerA'] (markerB removed).
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-026] File upload skips `refreshUI()` when any file is invalid or fails to parse
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P3
+- **Component/Area:** `js/events/eventHandlers.js` (`setupFileUploadHandlers`)
+- **Environment:** All browsers
+
+#### Description
+`loadedCount` is only incremented inside the `try` after `addGpxFile` succeeds. Non-`.gpx` files alert but never increment, and parse failures also never increment, so `loadedCount === files.length` never becomes true — `refreshUI()` never runs and the file list never opens/refreshes, even though files were added to the map.
+
+#### Steps to Reproduce
+1. Select one valid `.gpx` and one `.txt` file (or a `.gpx` that throws in `parseGPX`).
+
+#### Expected Behavior
+Both valid files are added, list refreshes, panel opens.
+
+#### Actual Behavior
+Tracks appear on the map but the file list stays hidden/stale until some unrelated action triggers `refreshUI`.
+
+#### Proposed Fix
+Increment `loadedCount` (or count completion) in the alert/catch paths too.
+
+#### Resolution
+`setupFileUploadHandlers` (at `js/events/eventHandlers.js`) now defines a `markLoaded()` helper that increments `loadedCount` and, when it reaches `files.length`, calls `refreshUI()` and opens the file list panel. `markLoaded()` is called in every path: after `addGpxFile` succeeds (try), after the parse-failure alert (catch), and after the invalid-file alert (else). So `loadedCount === files.length` becomes true even when a file is invalid or fails to parse, and `refreshUI()` runs. Verified with a standalone smoke test: one valid `.gpx` + one invalid `.txt` → loadedCount=2, refreshUICalled=true, fileListOpened=true.
 
 #### Related Issues
 None
