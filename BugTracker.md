@@ -1215,34 +1215,6 @@ Ignore the slider update while the user is dragging it.
 None
 ```
 ```markdown
-### [BUG-071] `savePanelStates` can throw uncaught
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/ui/panelManager.js`
-- **Environment:** All browsers
-
-#### Description
-`localStorage.setItem` is called without guards (unlike `restorePanelStates`). In storage-disabled/quota-exceeded browsers the exception escapes `stopDrag`/`stopResize` (mouseup handler).
-
-#### Steps to Reproduce
-1. Disable storage (Safari private mode / blocked cookies).
-2. Drag a panel.
-
-#### Expected Behavior
-Drag completes.
-
-#### Actual Behavior
-Uncaught `QuotaExceededError` in console.
-
-#### Proposed Fix
-Wrap the `setItem` in try/catch.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-072] `updateFileList` has no null guard on `content`
 
 - **Status:** Open
@@ -2188,6 +2160,34 @@ Progress UI shows the last value.
 
 #### Resolution
 `stopPlayback` (at `js/events/eventHandlers.js`) now resets the progress UI after `resetPlaybackState()` and `updatePlaybackProgress()`, setting `progressFill.style.width = '0%'`, `progressSlider.value = 0`, and `progressText.textContent = '0 / 0 points'` when those elements exist. Verified with a Node syntax check and smoke harness around the extracted real `stopPlayback` (10/10 PASS): state/marker cleanup, call order, all three progress elements reset, and missing elements do not throw.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-071] `savePanelStates` can throw uncaught
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/ui/panelManager.js`
+- **Environment:** All browsers
+
+#### Description
+`localStorage.setItem` is called without guards (unlike `restorePanelStates`). In storage-disabled/quota-exceeded browsers the exception escapes `stopDrag`/`stopResize` (mouseup handler).
+
+#### Steps to Reproduce
+1. Disable storage (Safari private mode / blocked cookies).
+2. Drag a panel.
+
+#### Expected Behavior
+Drag completes.
+
+#### Actual Behavior
+Uncaught `QuotaExceededError` in console.
+
+#### Resolution
+`savePanelStates` (at `js/ui/panelManager.js`) now wraps `localStorage.setItem('gpxPanelStates', ...)` in `try/catch` and logs `Error saving panel states:` via `console.error`, matching `restorePanelStates`. Verified with a Node syntax check and smoke harness around the extracted real `savePanelStates` (6/6 PASS): normal save captures panel geometry/zIndex while skipping idless panels; a throwing `setItem` does not escape and logs the error.
 
 #### Related Issues
 None

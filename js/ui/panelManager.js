@@ -183,7 +183,11 @@ function savePanelStates() {
         }
     });
     
-    localStorage.setItem('gpxPanelStates', JSON.stringify(states));
+    try {
+        localStorage.setItem('gpxPanelStates', JSON.stringify(states));
+    } catch (e) {
+        console.error('Error saving panel states:', e);
+    }
 }
 
 /**
