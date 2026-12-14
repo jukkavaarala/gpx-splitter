@@ -606,6 +606,11 @@ function updateTrackAnalysis(isExplicit = true) {
  */
 function setupKeyboardHandlers() {
     document.addEventListener('keydown', function(e) {
+        // Ignore shortcuts while a modal dialog is open
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+            return;
+        }
+        
         // Cancel line drawing with Escape
         if (e.key === 'Escape' && lineManager.isDrawing()) {
             lineManager.resetDrawing();

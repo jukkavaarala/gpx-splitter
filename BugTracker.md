@@ -660,35 +660,6 @@ Persist collapsed-group state (e.g. in a module-level Set keyed by safeId) and r
 None
 ```
 ```markdown
-### [BUG-049] Keyboard shortcuts fire while the file-info modal is open
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/events/eventHandlers.js` (`setupKeyboardHandlers`)
-- **Environment:** All browsers
-
-#### Description
-Space toggles play/pause and Enter stops playback regardless of whether a modal (file-info overlay) is open and focus is on the body. Escape does not close the modal either.
-
-#### Steps to Reproduce
-1. Open a file's info modal.
-2. Click outside (focus moves to body).
-3. Press Space.
-
-#### Expected Behavior
-Nothing (modal is open).
-
-#### Actual Behavior
-Playback starts behind the modal.
-
-#### Proposed Fix
-Ignore playback shortcuts while a modal is open (and add Escape-to-close).
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-050] `formatDuration` renders garbage for out-of-order timestamps
 
 - **Status:** Open
@@ -2188,6 +2159,35 @@ None
 
 #### Resolution
 `updateFileList` (at `js/ui/fileList.js`) now returns immediately when `document.getElementById('fileListContent')` is missing, before grouping or rendering files. Verified with a Node syntax check and smoke harness around the extracted real `updateFileList` (4/4 PASS): missing content does not throw or group files, empty list renders `No GPX files loaded`, and non-empty list forwards baseline arguments to the renderer.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-049] Keyboard shortcuts fire while the file-info modal is open
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/events/eventHandlers.js` (`setupKeyboardHandlers`)
+- **Environment:** All browsers
+
+#### Description
+Space toggles play/pause and Enter stops playback regardless of whether a modal (file-info overlay) is open and focus is on the body. Escape does not close the modal either.
+
+#### Steps to Reproduce
+1. Open a file's info modal.
+2. Click outside (focus moves to body).
+3. Press Space.
+
+#### Expected Behavior
+Nothing (modal is open).
+
+#### Actual Behavior
+Playback starts behind the modal.
+
+#### Resolution
+`setupKeyboardHandlers` (at `js/events/eventHandlers.js`) now returns immediately from its `keydown` handler when `document.querySelector('[role="dialog"][aria-modal="true"]')` finds an open modal, suppressing Space/Enter playback shortcuts and line-drawing Escape handling; the modal's own listener added in BUG-028 handles Escape-to-close. Verified with a Node syntax check and smoke harness around the extracted real `setupKeyboardHandlers` (13/13 PASS): open modal ignores Space/Enter/Escape without preventing default, closed modal starts/pauses/resumes/stops playback and cancels line drawing, and INPUT/BUTTON/contentEditable targets remain ignored.
 
 #### Related Issues
 None
