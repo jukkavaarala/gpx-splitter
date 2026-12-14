@@ -1381,7 +1381,38 @@ Use the lap color (or a deliberate choice documented).
 #### Related Issues
 None
 ```
+```markdown
+### [BUG-074] Analysis graph is drawn under other elements when panel is wide and short
+
+- **Status:** Open
+- **Severity:** Medium
+- **Priority:** P3
+- **Component/Area:** `styles.css` (`.analysis-chart`, `.analysis-content`), `js/events/eventHandlers.js` (`resizeAnalysisChart`)
+- **Environment:** All browsers
+
+#### Description
+When the Track Analysis panel is resized wide but short, the graph overlaps adjacent panel content and is painted underneath the lap information. `.analysis-chart canvas` uses `width: 100%; height: auto`, while `resizeAnalysisChart` sets the canvas pixel height to half of its width (`height = Math.round(width / 2)`). As the panel widens, the canvas render height grows faster than the short panel can hold. The chart flex item shrinks/overflows instead of containing the canvas, so the graph spills out of `.analysis-chart` and later-in-flow elements (legend/statistics listing the laps) paint over it. Lap information must always remain below the graph, never overlapping it.
+
+#### Steps to Reproduce
+1. Load two or more tracks/laps so the analysis panel shows comparison legend and statistics.
+2. Open the Track Analysis panel.
+3. Resize the panel to be wide and short (for example, ~1000 px wide at the minimum panel height of ~300 px).
+4. Observe the analysis graph relative to the legend and lap statistics.
+
+#### Expected Behavior
+The graph stays inside its chart area and scales to fit the available panel space. Legend and lap information remain below the graph in normal document flow, visible or scrollable, and never overlap the graph.
+
+#### Actual Behavior
+The graph is drawn underneath other elements when the box is wide but short; the lap information overlaps/paints over the graph instead of staying below it.
+
+#### Proposed Fix
+Constrain the chart to its container height instead of sizing the canvas only from width (for example, size the canvas from the chart container's available height or cap it with `max-height`, and give `.analysis-chart` `flex-shrink: 0` / `overflow: hidden` or `min-height: 0` as appropriate). Keep `.analysis-legend` and `.analysis-stats` in normal flow after the chart so lap information always stays under the graph.
+
+#### Related Issues
+None
+```
 ## Resolved Bugs
+```
 <!-- Move resolved bugs here, keeping their full history -->
 ```markdown
 ### [BUG-001] Track cropping affects tracks that are not crossing start/finish lines
