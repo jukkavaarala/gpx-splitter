@@ -739,12 +739,16 @@ function stopPlayback() {
  */
 function advanceToTime(track, targetTime) {
     let targetIndex = track.currentPointIndex;
-    for (let i = track.currentPointIndex; i <= track.endIndex; i++) {
+    for (let i = track.currentPointIndex + 1; i <= track.endIndex; i++) {
         const point = track.points[i];
         const pointTime = point?.time ? Date.parse(point.time) : NaN;
-        if (Number.isFinite(pointTime) && pointTime <= targetTime) {
-            targetIndex = i;
+        if (!Number.isFinite(pointTime)) {
+            continue;
         }
+        if (pointTime > targetTime) {
+            break;
+        }
+        targetIndex = i;
     }
     return targetIndex;
 }
@@ -820,6 +824,9 @@ function animatePlayback() {
                 track.fallbackElapsed = 0;
                 if (track.usingInterpolatedStart) {
                     track.usingInterpolatedStart = false;
+                    // The hold at the interpolated start is not part of the GPX timeline
+                    track.startTime = now;
+                    track.pausedTime = 0;
                 } else {
                     // BUG-024: advance to the last point whose timestamp <= realElapsed
                     const realElapsed = ((now - track.startTime) - track.pausedTime) * playbackState.speed;
