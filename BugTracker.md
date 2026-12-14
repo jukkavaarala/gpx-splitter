@@ -1215,33 +1215,6 @@ Ignore the slider update while the user is dragging it.
 None
 ```
 ```markdown
-### [BUG-072] `updateFileList` has no null guard on `content`
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/ui/fileList.js`
-- **Environment:** All browsers
-
-#### Description
-`const content = document.getElementById('fileListContent');` is dereferenced without `?.` (every other handler in the file uses `?.`). If the element is absent, `refreshUI()` throws.
-
-#### Steps to Reproduce
-1. n/a — code inspection (currently unreachable in the shipped HTML).
-
-#### Expected Behavior
-`content?.` guard.
-
-#### Actual Behavior
-`refreshUI()` throws if the element is absent.
-
-#### Proposed Fix
-Add a null guard.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-073] Group header color uses the base file color, not the lap color
 
 - **Status:** Open
@@ -2188,6 +2161,33 @@ Uncaught `QuotaExceededError` in console.
 
 #### Resolution
 `savePanelStates` (at `js/ui/panelManager.js`) now wraps `localStorage.setItem('gpxPanelStates', ...)` in `try/catch` and logs `Error saving panel states:` via `console.error`, matching `restorePanelStates`. Verified with a Node syntax check and smoke harness around the extracted real `savePanelStates` (6/6 PASS): normal save captures panel geometry/zIndex while skipping idless panels; a throwing `setItem` does not escape and logs the error.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-072] `updateFileList` has no null guard on `content`
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/ui/fileList.js`
+- **Environment:** All browsers
+
+#### Description
+`const content = document.getElementById('fileListContent');` is dereferenced without `?.` (every other handler in the file uses `?.`). If the element is absent, `refreshUI()` throws.
+
+#### Steps to Reproduce
+1. n/a — code inspection (currently unreachable in the shipped HTML).
+
+#### Expected Behavior
+`content?.` guard.
+
+#### Actual Behavior
+`refreshUI()` throws if the element is absent.
+
+#### Resolution
+`updateFileList` (at `js/ui/fileList.js`) now returns immediately when `document.getElementById('fileListContent')` is missing, before grouping or rendering files. Verified with a Node syntax check and smoke harness around the extracted real `updateFileList` (4/4 PASS): missing content does not throw or group files, empty list renders `No GPX files loaded`, and non-empty list forwards baseline arguments to the renderer.
 
 #### Related Issues
 None

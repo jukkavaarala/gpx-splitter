@@ -18,6 +18,7 @@ import { escapeHtml } from '../utils/formatters.js';
  */
 export function updateFileList(callbacks, selectedBaselineFileId, selectedBaselineLapNumber) {
     const content = document.getElementById('fileListContent');
+    if (!content) return;
     
     if (gpxFiles.size === 0) {
         content.innerHTML = '<p class="no-files">No GPX files loaded</p>';
