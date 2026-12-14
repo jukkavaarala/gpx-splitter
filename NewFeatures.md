@@ -661,40 +661,6 @@ BUG-021, BUG-024, FEAT-028, FEAT-030
 Static review found no runtime profiling; this is the lowest-risk per-frame playback change. Measure before/after with `reportPlaybackMetrics()`.
 ```
 ```markdown
-### [FEAT-032] Skip unchanged playback marker and chart redraws
-
-- **Status:** Proposed
-- **Priority:** P2
-- **Component/Area:** `js/playback/playbackUI.js`, `js/events/eventHandlers.js`, `js/analysis/chartRenderer.js`
-
-#### Summary
-The playback loop runs every animation frame, but markers and chart playback lines only move when a track advances to another point (typically once per second for GPX timestamps). Stop calling `setLatLng()`, rebuilding marker state, and redrawing the full chart on frames where no track position changed.
-
-#### Detailed Description
-Track the last rendered playback state per track (`currentPointIndex`, whether the interpolated-start position is active, and the last lat/lng drawn on the marker) and a playback-chart dirty flag.
-
-- In `createTrackPlaybackMarker()`, only call `marker.setLatLng()` when the position actually changed. The current code calls `setLatLng()` before checking `markerPointIndex === currentPointIndex`, so Leaflet still updates the marker every frame.
-- Avoid allocating a fresh `{lat, lng}` object each frame from `updateTrackPosition()` when the caller only needs coordinates; either return the existing point/reuse a state object or pass the point through.
-- In `animatePlayback()`, remember whether any visible track moved during the frame. Only call `drawPlaybackMarkers()` when a track moved or the chart is dirty for an explicit reason: seek/reset, start/stop, file visibility change, resize, or a new analysis/chart draw.
-- Keep the per-frame completion/active-track checks and timestamp progression unchanged; only rendering is skipped.
-
-#### Technical Considerations
-- The interpolated-start dwell uses a different coordinate (`interpolatedStart`) than the point at `currentPointIndex`, so include `usingInterpolatedStart` in the rendered-state signature.
-- Force marker/chart refresh on seek and reset even when the point index ends up unchanged (e.g., seeking to distance 0); on file hide/show, remove/add markers and mark the chart dirty (coordinate with FEAT-030's marker re-show handling).
-- Capture styles/line widths once per marker draw rather than repeating per comparison track if the redraw path is touched.
-- Verify no stale markers after crop/reprepare, visibility toggles, speed changes, pause/resume, and stop; test with fake animation frames in a Node harness if a browser is unavailable.
-
-#### Alternatives Considered (optional)
-- Throttle the entire animation loop to 30 Hz or lower: reduces update frequency and can make high-speed playback choppy or timing less accurate; render-on-change gives the same gain without changing movement timing.
-- Split into separate update/render `requestAnimationFrame` loops: more lifecycle state and no clear win over a dirty flag for this small track count.
-
-#### Related Issues
-BUG-024, FEAT-028, FEAT-031, FEAT-034, FEAT-035, FEAT-037
-
-#### Notes
-Potentially the largest saving on frames where slow GPX points do not advance, because it avoids full-canvas `putImageData()` plus Leaflet marker updates. Static review only.
-```
-```markdown
 ### [FEAT-033] Single-pass playback progress UI with cached DOM writes
 
 - **Status:** Proposed
@@ -985,6 +951,43 @@ Combine Edit course and cropping buttons
 
 #### Detailed Description
 Crop/Undo Crop -buttons should be part of the Edit Course functionality. Remove separate buttons from the side menu and add them to Edit Course panel. Crop/undo crop buttons should toggle between themselves so that only one is shown at a time.
+```
+
+```markdown
+### [FEAT-032] Skip unchanged playback marker and chart redraws
+
+- **Status:** Implemented
+- **Priority:** P2
+- **Component/Area:** `js/playback/playbackUI.js`, `js/events/eventHandlers.js`, `js/analysis/chartRenderer.js`
+
+#### Summary
+The playback loop runs every animation frame, but markers and chart playback lines only move when a track advances to another point (typically once per second for GPX timestamps). Stop calling `setLatLng()`, rebuilding marker state, and redrawing the full chart on frames where no track position changed.
+
+#### Detailed Description
+Track the last rendered playback state per track (`currentPointIndex`, whether the interpolated-start position is active, and the last lat/lng drawn on the marker) and a playback-chart dirty flag.
+
+- In `createTrackPlaybackMarker()`, only call `marker.setLatLng()` when the position actually changed. The current code calls `setLatLng()` before checking `markerPointIndex === currentPointIndex`, so Leaflet still updates the marker every frame.
+- Avoid allocating a fresh `{lat, lng}` object each frame from `updateTrackPosition()` when the caller only needs coordinates; either return the existing point/reuse a state object or pass the point through.
+- In `animatePlayback()`, remember whether any visible track moved during the frame. Only call `drawPlaybackMarkers()` when a track moved or the chart is dirty for an explicit reason: seek/reset, start/stop, file visibility change, resize, or a new analysis/chart draw.
+- Keep the per-frame completion/active-track checks and timestamp progression unchanged; only rendering is skipped.
+
+#### Technical Considerations
+- The interpolated-start dwell uses a different coordinate (`interpolatedStart`) than the point at `currentPointIndex`, so include `usingInterpolatedStart` in the rendered-state signature.
+- Force marker/chart refresh on seek and reset even when the point index ends up unchanged (e.g., seeking to distance 0); on file hide/show, remove/add markers and mark the chart dirty (coordinate with FEAT-030's marker re-show handling).
+- Capture styles/line widths once per marker draw rather than repeating per comparison track if the redraw path is touched.
+- Verify no stale markers after crop/reprepare, visibility toggles, speed changes, pause/resume, and stop; test with fake animation frames in a Node harness if a browser is unavailable.
+
+#### Alternatives Considered (optional)
+- Throttle the entire animation loop to 30 Hz or lower: reduces update frequency and can make high-speed playback choppy or timing less accurate; render-on-change gives the same gain without changing movement timing.
+- Split into separate update/render `requestAnimationFrame` loops: more lifecycle state and no clear win over a dirty flag for this small track count.
+
+#### Related Issues
+BUG-024, FEAT-028, FEAT-031, FEAT-034, FEAT-035, FEAT-037
+
+#### Notes
+Potentially the largest saving on frames where slow GPX points do not advance, because it avoids full-canvas `putImageData()` plus Leaflet marker updates. Static review only.
+
+Implemented with per-track rendered marker state (point index, interpolated-start state, last lat/lng), a playback-chart dirty flag, and visibility-aware chart marker drawing. Verified with a 14-case Node harness with mocked Leaflet, DOM, canvas, and animation frames: marker reuse, unchanged-frame skips, seek/reset, pause/resume, file hide/show/remove, resize, new analysis, stop, completion, and interpolated-start dwell.
 ```
 
 ## Rejected / On Hold
