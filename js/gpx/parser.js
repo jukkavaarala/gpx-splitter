@@ -71,7 +71,9 @@ function parseTracks(xmlDoc) {
                 const elevation = ele ? parseFloat(ele) : null;
                 // BUG-020: treat non-finite elevation as null
                 const safeElevation = Number.isFinite(elevation) ? elevation : null;
-                const time = point.getElementsByTagName('time')[0]?.textContent;
+                // BUG-020 follow-up: treat unparseable timestamps as missing
+                const rawTime = point.getElementsByTagName('time')[0]?.textContent;
+                const time = rawTime && Number.isFinite(Date.parse(rawTime)) ? rawTime : null;
                 
                 trackPoints.push({
                     lat: lat,
