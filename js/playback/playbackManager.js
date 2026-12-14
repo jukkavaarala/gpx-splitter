@@ -65,7 +65,7 @@ export function prepareTracksForPlayback(startLine, finishLine) {
                             startTime: null,
                             trackStartTime: null,
                             pausedTime: 0,
-                            usingInterpolatedStart: false,
+                            usingInterpolatedStart: !!(lap.interpolatedStart && lap.hasStartLine),
                             currentPosition: null,
                             targetPosition: null,
                             interpolationProgress: 0
@@ -217,7 +217,7 @@ export function resetPlayback() {
         track.startTime = null;
         track.trackStartTime = null;
         track.pausedTime = 0;
-        track.usingInterpolatedStart = false;
+        track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine);
         track.currentPosition = null;
         track.targetPosition = null;
         track.interpolationProgress = 0;
