@@ -226,14 +226,16 @@ function interpolateTimeAtDistance(points, distances, targetDistance) {
     
     for (let i = 1; i < distances.length; i++) {
         if (distances[i] >= targetDistance) {
-            const t = (targetDistance - distances[i-1]) / (distances[i] - distances[i-1]);
-            
             const time1 = parsePointTime(points[i-1]);
             const time2 = parsePointTime(points[i]);
-            
-            if (time1 !== null && time2 !== null) {
-                return time1 + t * (time2 - time1);
+            const span = distances[i] - distances[i-1];
+            // BUG-021 follow-up: reject the sample on the target segment itself;
+            // do not fall through to later segments with a negative interpolation factor.
+            if (span <= 0 || time1 === null || time2 === null) {
+                return null;
             }
+            const t = (targetDistance - distances[i-1]) / span;
+            return time1 + t * (time2 - time1);
         }
     }
     
