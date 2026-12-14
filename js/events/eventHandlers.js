@@ -136,6 +136,17 @@ function setupFileUploadHandlers() {
                         markLoaded();
                     }
                 };
+                // BUG-026: read failures/aborts must also count as completed so refreshUI runs
+                reader.onerror = function() {
+                    alert(`Error reading GPX file ${file.name}: ${reader.error?.message || 'Unknown error'}`);
+                    console.error('GPX read error:', reader.error);
+                    markLoaded();
+                };
+                reader.onabort = function() {
+                    alert(`Reading GPX file ${file.name} was aborted`);
+                    console.error('GPX read aborted:', file.name);
+                    markLoaded();
+                };
                 reader.readAsText(file);
             } else {
                 alert(`Invalid file: ${file.name}. Please select GPX files only.`);

@@ -2156,7 +2156,7 @@ Tracks appear on the map but the file list stays hidden/stale until some unrelat
 Increment `loadedCount` (or count completion) in the alert/catch paths too.
 
 #### Resolution
-`setupFileUploadHandlers` (at `js/events/eventHandlers.js`) now defines a `markLoaded()` helper that increments `loadedCount` and, when it reaches `files.length`, calls `refreshUI()` and opens the file list panel. `markLoaded()` is called in every path: after `addGpxFile` succeeds (try), after the parse-failure alert (catch), and after the invalid-file alert (else). So `loadedCount === files.length` becomes true even when a file is invalid or fails to parse, and `refreshUI()` runs. Verified with a standalone smoke test: one valid `.gpx` + one invalid `.txt` → loadedCount=2, refreshUICalled=true, fileListOpened=true.
+`setupFileUploadHandlers` (at `js/events/eventHandlers.js`) now defines a `markLoaded()` helper that increments `loadedCount` and, when it reaches `files.length`, calls `refreshUI()` and opens the file list panel. `markLoaded()` is called in every path: after `addGpxFile` succeeds (try), after the parse-failure alert (catch), after the invalid-file alert (else), and from new `reader.onerror` and `reader.onabort` handlers, which alert/console.error and still count the file as completed. So `loadedCount === files.length` becomes true even when a file fails to read, is aborted, is invalid, or fails to parse, and `refreshUI()` runs. Verified with a Node harness around the extracted real `setupFileUploadHandlers`: mixed valid/invalid, parse failure, read error, read abort, and all-invalid scenarios all reach `refreshUI()` and open the file list panel.
 
 #### Related Issues
 None
