@@ -1939,7 +1939,7 @@ A file appears in the list with no tracks, no error.
 Inspect the document for `<parsererror>`/missing GPX root and throw a descriptive error so the existing `try/catch` in the upload handler shows the alert.
 
 #### Resolution
-`parseGPX` (at `js/gpx/parser.js`) now checks the parsed document before parsing tracks: after `parseFromString`, it inspects for `<parsererror>` (`xmlDoc.querySelector('parsererror')`) and throws `Malformed XML: ${parserError.textContent}`, and checks for a missing GPX root (`xmlDoc.querySelector('gpx')`) and throws `Not a GPX file`. These throws propagate to the upload handler's existing `try/catch` in `js/events/eventHandlers.js`, which alerts the file name instead of silently loading an empty file. Verified with a standalone smoke test: malformed XML throws `Malformed XML`, non-GPX throws `Not a GPX file`, valid GPX parses.
+`parseGPX` (at `js/gpx/parser.js`) now checks the parsed document before parsing tracks: after `parseFromString`, it inspects for `<parsererror>` (`xmlDoc.querySelector('parsererror')`) and throws `Malformed XML: ${parserError.textContent}`, and requires the document root itself to be `<gpx>` (`xmlDoc.documentElement.localName === 'gpx'`) before parsing, throwing `Not a GPX file` otherwise. Using the root element rejects nested `<gpx>` elements (e.g. `<foo><gpx/></foo>`) that the previous `querySelector('gpx')` check matched. These throws propagate to the upload handler's existing `try/catch` in `js/events/eventHandlers.js`, which alerts the file name instead of silently loading an empty file. Verified with a standalone smoke test: malformed XML throws `Malformed XML`, non-GPX and nested-`<gpx>` documents throw `Not a GPX file`, valid GPX parses.
 
 #### Related Issues
 None

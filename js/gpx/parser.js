@@ -20,8 +20,9 @@ export function parseGPX(gpxContent) {
     if (parserError) {
         throw new Error(`Malformed XML: ${parserError.textContent}`);
     }
-    const gpxRoot = xmlDoc.querySelector('gpx');
-    if (!gpxRoot) {
+    // BUG-019 follow-up: require <gpx> to be the document root, not a nested element
+    const root = xmlDoc.documentElement;
+    if (!root || root.localName !== 'gpx') {
         throw new Error('Not a GPX file');
     }
 
