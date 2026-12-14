@@ -222,7 +222,10 @@ function parsePointTime(point) {
  * Interpolate time at a specific distance
  */
 function interpolateTimeAtDistance(points, distances, targetDistance) {
-    if (targetDistance <= 0) {
+    if (!Number.isFinite(targetDistance) || targetDistance < 0) {
+        return null;
+    }
+    if (targetDistance === 0) {
         return parsePointTime(points[0]);
     }
     
@@ -241,8 +244,7 @@ function interpolateTimeAtDistance(points, distances, targetDistance) {
         }
     }
     
-    const lastPoint = points[points.length - 1];
-    return parsePointTime(lastPoint);
+    return null;
 }
 
 /**

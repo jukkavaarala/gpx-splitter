@@ -209,34 +209,6 @@ Start the lap at `points[lap.startIndex + 1]` (or place the interpolated point a
 None
 ```
 ```markdown
-### [BUG-033] `interpolateTimeAtDistance` extrapolates / returns the last point's time for early distances
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P2
-- **Component/Area:** `js/analysis/analyzer.js`
-- **Environment:** All browsers
-
-#### Description
-The loop `for (let i = 1; i < distances.length; i++)` only returns when both segment times are present and `distances[i] >= targetDistance`. For a target in an early segment (e.g. `targetDistance <= distances[1]`), if that segment has no timestamps, the loop continues to a later segment where `distances[i-1] > targetDistance`, so `t` is negative and the returned value is an *extrapolated* time — not the real time at that distance. If no segment has both times, it falls through and returns the **last point's** time for every distance.
-
-#### Steps to Reproduce
-1. Load a track with `time` present only on the final few points.
-2. Run analysis; read the early samples.
-
-#### Expected Behavior
-Those samples are skipped (`null`).
-
-#### Actual Behavior
-Wildly wrong early times.
-
-#### Proposed Fix
-Return `null` for targets whose segment lacks both times (and for early targets before the first timed segment), instead of extrapolating or falling through to the last point's time.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-034] Legend delta and marker-time updates are broken for all single-lap tracks
 
 - **Status:** Open
@@ -2188,6 +2160,34 @@ Playback starts behind the modal.
 
 #### Resolution
 `setupKeyboardHandlers` (at `js/events/eventHandlers.js`) now returns immediately from its `keydown` handler when `document.querySelector('[role="dialog"][aria-modal="true"]')` finds an open modal, suppressing Space/Enter playback shortcuts and line-drawing Escape handling; the modal's own listener added in BUG-028 handles Escape-to-close. Verified with a Node syntax check and smoke harness around the extracted real `setupKeyboardHandlers` (13/13 PASS): open modal ignores Space/Enter/Escape without preventing default, closed modal starts/pauses/resumes/stops playback and cancels line drawing, and INPUT/BUTTON/contentEditable targets remain ignored.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-033] `interpolateTimeAtDistance` extrapolates / returns the last point's time for early distances
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P2
+- **Component/Area:** `js/analysis/analyzer.js`
+- **Environment:** All browsers
+
+#### Description
+The loop `for (let i = 1; i < distances.length; i++)` only returns when both segment times are present and `distances[i] >= targetDistance`. For a target in an early segment (e.g. `targetDistance <= distances[1]`), if that segment has no timestamps, the loop continues to a later segment where `distances[i-1] > targetDistance`, so `t` is negative and the returned value is an *extrapolated* time — not the real time at that distance. If no segment has both times, it falls through and returns the **last point's** time for every distance.
+
+#### Steps to Reproduce
+1. Load a track with `time` present only on the final few points.
+2. Run analysis; read the early samples.
+
+#### Expected Behavior
+Those samples are skipped (`null`).
+
+#### Actual Behavior
+Wildly wrong early times.
+
+#### Resolution
+`interpolateTimeAtDistance` (at `js/analysis/analyzer.js`) now rejects non-finite and negative targets with `null`, returns the first point's time only for an exact `0` target, returns `null` when the first containing segment has a zero span or an invalid endpoint time, and returns `null` after the loop instead of falling back to the last point's time. Verified with a Node syntax check and smoke harness around the extracted real `parsePointTime`, `interpolateTimeAtDistance`, and `calculateTimeDifferences` (33/33 PASS): valid interpolation, beyond-end/negative/NaN/infinite targets, early untimed segments, all-untimed tracks, invalid timestamps, duplicate distances, single-point tracks, and analysis samples with missing timestamps are all handled correctly.
 
 #### Related Issues
 None
