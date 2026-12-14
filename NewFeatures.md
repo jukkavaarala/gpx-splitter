@@ -623,6 +623,350 @@ Single shared helper that validates that the timestamp actually parses (`Number.
 #### Related Issues
 BUG-040, BUG-041, BUG-063
 ```
+```markdown
+### [FEAT-031] Cache numeric point timestamps for playback
+
+- **Status:** Proposed
+- **Priority:** P2
+- **Component/Area:** `js/playback/playbackManager.js`, `js/events/eventHandlers.js`, `js/playback/playbackUI.js`
+
+#### Summary
+`animatePlayback()` calls `Date.parse()` on the current and next point timestamps for every track on every animation frame, and `advanceToTime()` reparses timestamps for each visited point. Precompute numeric epoch milliseconds once per prepared playback track and use them everywhere during playback.
+
+#### Detailed Description
+During `prepareTracksForPlayback()`, build a derived numeric timestamp array from the selected `playbackPoints` (one entry per point, `NaN` for missing or unparseable timestamps). Initialise `trackStartTime` from that array instead of parsing the start index again.
+
+Use the numeric array in:
+- `animatePlayback()` for the current/next point timestamp checks instead of `Date.parse(currentPoint.time)` / `Date.parse(nextPoint.time)`.
+- `advanceToTime()` for the target-time comparison instead of calling `Date.parse()` for every skipped point.
+- `createTrackPlaybackMarker()` / popup generation for relative track time and absolute timestamp display, constructing `Date` objects only when the popup is actually built (see FEAT-034).
+
+Keep `point.time` strings as the canonical serialised data; the numeric array is a playback-only cache. Invalid/missing timestamps remain `NaN` and continue to drive the existing fallback accumulator, interpolated-start timing, and completion rules.
+
+#### Technical Considerations
+- Rebuild the array whenever tracks are prepared (start playback, smooth-interpolation toggle, line/crop changes) so it cannot go stale against `track.points`.
+- Use a `Float64Array` sized to `playbackPoints.length` to avoid boxed-number overhead (about 8 bytes per playback point).
+- Preserve `Number.isFinite` checks so invalid timestamps behave exactly as before (including BUG-021/BUG-024 handling).
+- Popup display should reuse the same epoch value rather than reparsing `point.time`; keep formatting identical.
+- Verify with playback metrics (`Markers`, `Progress UI`, `Chart` ms/frame), high-speed playback, multiple tracks, invalid/missing timestamps, and interpolated-start delay.
+
+#### Alternatives Considered (optional)
+- Attach a `timeMs` property to every point object: mutates parsed/cropped/smoothed GPX data and adds coupling across modules; rejected.
+- Cache parsed values in a `WeakMap` keyed by the points array: still requires a map lookup per access and duplicates lifecycle handling; a prepared-track field is simpler and more predictable.
+
+#### Related Issues
+BUG-021, BUG-024, FEAT-028, FEAT-030
+
+#### Notes
+Static review found no runtime profiling; this is the lowest-risk per-frame playback change. Measure before/after with `reportPlaybackMetrics()`.
+```
+```markdown
+### [FEAT-032] Skip unchanged playback marker and chart redraws
+
+- **Status:** Proposed
+- **Priority:** P2
+- **Component/Area:** `js/playback/playbackUI.js`, `js/events/eventHandlers.js`, `js/analysis/chartRenderer.js`
+
+#### Summary
+The playback loop runs every animation frame, but markers and chart playback lines only move when a track advances to another point (typically once per second for GPX timestamps). Stop calling `setLatLng()`, rebuilding marker state, and redrawing the full chart on frames where no track position changed.
+
+#### Detailed Description
+Track the last rendered playback state per track (`currentPointIndex`, whether the interpolated-start position is active, and the last lat/lng drawn on the marker) and a playback-chart dirty flag.
+
+- In `createTrackPlaybackMarker()`, only call `marker.setLatLng()` when the position actually changed. The current code calls `setLatLng()` before checking `markerPointIndex === currentPointIndex`, so Leaflet still updates the marker every frame.
+- Avoid allocating a fresh `{lat, lng}` object each frame from `updateTrackPosition()` when the caller only needs coordinates; either return the existing point/reuse a state object or pass the point through.
+- In `animatePlayback()`, remember whether any visible track moved during the frame. Only call `drawPlaybackMarkers()` when a track moved or the chart is dirty for an explicit reason: seek/reset, start/stop, file visibility change, resize, or a new analysis/chart draw.
+- Keep the per-frame completion/active-track checks and timestamp progression unchanged; only rendering is skipped.
+
+#### Technical Considerations
+- The interpolated-start dwell uses a different coordinate (`interpolatedStart`) than the point at `currentPointIndex`, so include `usingInterpolatedStart` in the rendered-state signature.
+- Force marker/chart refresh on seek and reset even when the point index ends up unchanged (e.g., seeking to distance 0); on file hide/show, remove/add markers and mark the chart dirty (coordinate with FEAT-030's marker re-show handling).
+- Capture styles/line widths once per marker draw rather than repeating per comparison track if the redraw path is touched.
+- Verify no stale markers after crop/reprepare, visibility toggles, speed changes, pause/resume, and stop; test with fake animation frames in a Node harness if a browser is unavailable.
+
+#### Alternatives Considered (optional)
+- Throttle the entire animation loop to 30 Hz or lower: reduces update frequency and can make high-speed playback choppy or timing less accurate; render-on-change gives the same gain without changing movement timing.
+- Split into separate update/render `requestAnimationFrame` loops: more lifecycle state and no clear win over a dirty flag for this small track count.
+
+#### Related Issues
+BUG-024, FEAT-028, FEAT-031, FEAT-034, FEAT-035, FEAT-037
+
+#### Notes
+Potentially the largest saving on frames where slow GPX points do not advance, because it avoids full-canvas `putImageData()` plus Leaflet marker updates. Static review only.
+```
+```markdown
+### [FEAT-033] Single-pass playback progress UI with cached DOM writes
+
+- **Status:** Proposed
+- **Priority:** P2
+- **Component/Area:** `js/playback/playbackUI.js`, `js/playback/playbackManager.js`, `js/events/eventHandlers.js`
+
+#### Summary
+`updatePlaybackProgress()` runs on every animation frame and traverses `playbackState.tracks` three times, queries three DOM elements per frame, and rewrites the progress bar, slider, and text even when the values have not changed.
+
+#### Detailed Description
+Compute one progress snapshot in a single pass over `playbackState.tracks`: percentage, visible track count, current/total segment points, and whether visible tracks have timing data. Use that snapshot to update the UI and have the existing exported `calculatePlaybackProgress()` delegate to the shared calculation (or update its callers) so the two implementations cannot diverge.
+
+In `updatePlaybackProgress()`:
+- Cache references to `progressFill`, `progressSlider`, and `progressText` in the module, resolving lazily if missing.
+- Keep the last written width/value/text and write to the DOM only when the value changed.
+- Remove the unused `totalSegmentPoints` / `currentSegmentPoints` accumulation inside `calculatePlaybackProgress()`.
+- Preserve the existing text formats, including the realtime and non-realtime variants.
+
+#### Technical Considerations
+- Because percentage is derived from `currentPointIndex`, unchanged frames during slow playback will skip all DOM writes.
+- The `stopPlayback()` path currently resets the DOM directly after `resetPlaybackState()` (BUG-062). Route that reset through the same UI helper or invalidate the cached last-written values so the next playback frame cannot skip updating because of stale cache state.
+- Keep missing-element tolerance: absent controls should not throw.
+- Preserve progress behavior on seek, pause/resume, smooth toggle, completion, and stop; verify the text includes the correct visible-track and segment-point counts with mixed visible/hidden files.
+- Ensure any caller of exported `calculatePlaybackProgress()` still receives the same number.
+
+#### Alternatives Considered (optional)
+- Throttle progress updates to 10 Hz while leaving the bar at 60 Hz: adds timers/state and still writes the bar unnecessarily when the point has not advanced; write-on-change is simpler and preserves smoothness when advances occur.
+- Compute progress in `animatePlayback()` and pass it to the UI: couples animation loop to DOM logic; a shared snapshot helper keeps separation.
+
+#### Related Issues
+BUG-062, FEAT-020, FEAT-028, FEAT-030
+
+#### Notes
+The current function also calls `gpxFiles.get(track.fileId)` several times per track per frame; the single-pass snapshot naturally removes those duplicate lookups.
+```
+```markdown
+### [FEAT-034] Build playback marker popup content lazily
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/playback/playbackUI.js`, `js/utils/formatters.js`
+
+#### Summary
+`createTrackPlaybackMarker()` rebuilds the full popup HTML, calls `new Date(...).toLocaleString()`, and calls `bindPopup()` whenever the point index changes, even though the popup is normally closed. Build the content only when the popup opens and update it only while open.
+
+#### Detailed Description
+Extract the popup markup into a pure helper such as `buildTrackPlaybackPopupHtml(track, point, lat, lng)` and bind a popup to the marker once. Populate or refresh the content through the popup-open path, and while playback advances only update content if `marker.isPopupOpen()` is true.
+
+Keep the existing fields and formatting: track name, file name, segment progress, total point, start/finish-line notices, track time, elevation, timestamp, and coordinates. Continue escaping file/track names via `escapeHtml`.
+
+#### Technical Considerations
+- The pinned Leaflet version should be checked for function-valued `bindPopup(content)` support. If unavailable, bind an initial popup once and call `setPopupContent()` on `popupopen` and on point changes while open. Verify that clicking the marker still opens the popup after this change.
+- Opening a closed popup after playback has advanced must show the latest point, not the point captured at marker creation; `popupopen` must refresh from current state.
+- Return/reuse the numeric timestamp from FEAT-031 if available; avoid creating `Date` objects or formatted locale strings while the popup is closed.
+- Coordinate with FEAT-030's marker visibility reset when a hidden file is shown again.
+- Test popup content at start, mid-playback, open while advancing, closed-and-reopened after advancement, high-speed playback, and elevation `0` vs `null` (preserve existing display contract).
+
+#### Alternatives Considered (optional)
+- Remove playback marker popups: saves the most work but removes existing information access; rejected.
+- Move to a Leaflet tooltip: different interaction semantics; rejected for this performance feature.
+
+#### Related Issues
+BUG-021, FEAT-028, FEAT-030, FEAT-031, FEAT-032
+
+#### Notes
+Cheap and localized; especially valuable at high playback speed or fallback playback where the point index can advance every frame.
+```
+```markdown
+### [FEAT-035] Throttle map-follow checks and prevent overlapping fitBounds animations
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/playback/playbackUI.js`, `js/events/eventHandlers.js`
+
+#### Summary
+`updateMapViewForPlayback()` runs every animation frame: it filters/maps all tracks, calls `map.getBounds()`, constructs bounds objects, and can call animated `map.fitBounds({ duration: 0.8 })`. Throttle the check and avoid requesting another fit while the previous animation is still in flight.
+
+#### Detailed Description
+Keep follow-location behavior, but reduce work:
+- Skip marker/bounds checks when no visible active marker position changed, with a periodic safety check (for example every 250 ms) so a user panning away is still recentered when following is enabled.
+- Track the last follow-check time and the last `fitBounds()` request/finish using `performance.now()` plus Leaflet `moveend`/`zoomend` events or a cooldown of at least the 0.8 s animation duration.
+- Trigger an immediate check on start, seek, visibility change, and follow-toggle enable, but never start a new fit while one is already active.
+- Preserve the existing buffer calculation and fit options so behavior stays recognisable when a fit is needed.
+
+#### Technical Considerations
+- Avoid relying on Leaflet private fields such as `map._animatingZoom`; track the animation through public events or a cooldown timer.
+- Ensure multi-track fits still include all active markers and `maxZoom: map.getZoom()` behavior is preserved.
+- Reset follow state on stop/start so a stale cooldown does not suppress the first fit of a new playback session.
+- Verify with follow-location on/off, one and multiple tracks, manual map pan while playing, completion, stop, and seek.
+
+#### Alternatives Considered (optional)
+- Use `map.panTo()` on every point advance: continuous map movement and tile work, and may feel jittery; rejected.
+- Remove animation from `fitBounds()`: cheaper per fit but worse UX; throttling avoids the repeated-call problem while keeping the animation.
+
+#### Related Issues
+FEAT-028, FEAT-032
+
+#### Notes
+Static review found no evidence of how often `fitBounds()` actually retriggers; instrument with the existing `Map follow (ms/frame)` metric before choosing the final throttle interval.
+```
+```markdown
+### [FEAT-036] Precompute playback distances and binary-search seek targets
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/playback/playbackManager.js`, `js/analysis/chartRenderer.js`, `js/playback/playbackUI.js`
+
+#### Summary
+`seekPlaybackToDistance()` slices the playback segment and recomputes cumulative haversine distances on every chart click/seek, then linearly scans for the closest point. `drawPlaybackMarkers()` independently recomputes/caches the same cumulative distances. Compute them once per prepared track and use binary search for monotonic distances.
+
+#### Detailed Description
+In `prepareTracksForPlayback()`, after selecting `playbackPoints` and computing `startIndex`/`endIndex`, compute cumulative distances over the selected playback point array once and store them on the track (for example `playbackDistances: Float64Array`). Expose or store the segment baseline (`playbackDistances[startIndex]`) and segment length so consumers do not subtract repeatedly.
+
+Update `seekPlaybackToDistance(targetDistance)` to:
+- Map the analysis target to playback distance exactly as today using `track.analysisDistances` and the segment total from the precomputed array.
+- Find the closest point in `[startIndex, endIndex]` with a binary search over the monotonic cumulative distances (lower bound plus neighbour comparison), preserving the current earliest-index tie behavior from the linear scan.
+- Perform the same timing/flag resets as today.
+
+Update `drawPlaybackMarkers()` to use `track.playbackDistances` for normalized playback progress instead of recomputing via `cumulativeDistanceCache` and subtracting start/end values.
+
+#### Technical Considerations
+- Cumulative distances are non-decreasing, including duplicate distances from zero-length steps; binary search must handle duplicates and clamp to the segment bounds.
+- Preserve behavior for a zero-length segment (`targetProgress`/distance fallback) and for `smoothInterpolation` off (raw `track.points` selected as playback geometry).
+- A `Float64Array` uses 8 bytes per playback point and is rebuilt whenever tracks are prepared; no invalidation is needed on plain seek/reset because the point array is unchanged.
+- Keep a safe fallback path if a caller supplies a playback track without the precomputed array, or make the preparation path mandatory and update all callers.
+- Verify seek results against the previous implementation for ordinary targets, exact vertices, duplicates, start/end, and bug BUG-033's out-of-range contract (which affects analysis interpolation, not seek, but shares distance assumptions).
+
+#### Alternatives Considered (optional)
+- Compute only the segment slice and cache it by `[points, startIndex, endIndex]`: still allocates a slice/key and requires invalidation when smooth mode toggles; a prepared-track array is simpler.
+- Keep linear scan but reuse distances: still O(n) per seek; binary search is small additional code for O(log n).
+
+#### Related Issues
+FEAT-028, FEAT-032, FEAT-039
+
+#### Notes
+Most visible when clicking/dragging the analysis chart repeatedly or seeking on long tracks; chart marker rendering also benefits from sharing the prepared array.
+```
+```markdown
+### [FEAT-037] Compute chart marker deltas once and cache legend nodes
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/analysis/chartRenderer.js`
+
+#### Summary
+`drawPlaybackMarkers()` reduces `matchingTrack.timeDifferences` twice per comparison track per frame for the same value and `updateLegendDelta()` calls `document.querySelector()` and rewrites `textContent` every frame. Compute the closest difference once, cache legend elements with chart metadata, and skip unchanged writes.
+
+#### Detailed Description
+- In `drawPlaybackMarkers()`, calculate `closestDiff` once per comparison track using `currentDistance` (equivalent to `distanceKm * 1000` minus the divide/multiply round-trip) and reuse it for both `updateLegendDelta()` and the canvas time-difference text.
+- In `drawAnalysisChart()`, build/cache references to the `.analysis-legend-delta` elements created for each comparison track (keyed consistently with `analysisKey` / file-track-lap attributes) and store them in `chartData`.
+- Change `updateLegendDelta()` to receive/use the cached node and remember the last written delta string; only write `textContent` when the formatted result changes.
+- Ensure any chart redraw rebuilds the cache and restores the static legend content as today.
+
+#### Technical Considerations
+- Preserve the nearest-sample selection tie behavior (the current reduce keeps the first item when absolute differences are equal) and the `{+/-}n.ns` formatting.
+- Existing lookup selectors use `fileId`, `trackIndex`, and `lapNumber ?? ''`; keep the cache key aligned with those values, including single-lap tracks where `lapNumber` may be `undefined`.
+- Do not cache nodes across `drawAnalysisChart()` calls without clearing them, because the legend DOM is rebuilt.
+- If several playback tracks map to the same comparison track key, preserve the current last-write-wins ordering while avoiding duplicate work; verify legend updates for multiple comparison tracks and on resize.
+
+#### Alternatives Considered (optional)
+- Keep `querySelector()` but skip writes when unchanged: removes DOM writes but still does a selector lookup per track per frame; caching the element is cheap once chart metadata exists.
+- Update legend from a separate event-driven path when playback advances: duplicates the closest-diff calculation logic; computing once in marker drawing is simpler.
+
+#### Related Issues
+FEAT-028, FEAT-030, FEAT-032
+
+#### Notes
+Small, contained change; best combined with FEAT-032 so frames with no movement skip all marker/legend work.
+```
+```markdown
+### [FEAT-038] Precompute smoothing timestamps and defer smoothing until needed
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/utils/geometry.js`, `js/gpx/parser.js`, `js/gpx/fileManager.js`, `js/gpx/cropper.js`
+
+#### Summary
+`createSmoothedPlaybackPoints()` is run eagerly during GPX parsing/import for every track, expanding points by `SMOOTHING_SUBDIVISIONS` (default 4x). Each generated point calls `interpolatePointTime()`, which constructs two `Date` objects to parse the segment endpoints and a third to format the output ISO string. `track.playbackPoints` is only consumed by playback, so this cost is paid even when playback is never used.
+
+#### Detailed Description
+Two coordinated optimisations:
+
+1. **Timestamp reuse:** Convert source point timestamps to numeric epoch ms once per track (or once per segment endpoints) and propagate numeric values through the subdivision loop. Construct only the final `Date`/ISO string needed for each generated point, rather than reparsing both endpoints for every subpoint. Keep exact output values and existing missing/invalid timestamp fallback semantics.
+2. **Deferred computation:** Only build `track.playbackPoints` when playback actually needs them (first `prepareTracksForPlayback()` with smoothing enabled), or warm them in idle chunks after import. On demand, ensure `prepareTracksForPlayback()` builds missing points before using them; cancel/ignore pending work if the file is removed or cropped.
+
+#### Technical Considerations
+- Today smoothing is invoked in `parser.js` during parsing and guarded in `addGpxFile()`; both paths must agree if computation is deferred. Check all consumers of `playbackPoints` when changing lifecycle (metrics count them at playback start).
+- Deferred smoothing introduces first-play latency for large files; idle warming or a visible loading state may be needed. Prefer landing timestamp reuse first (low risk), then evaluate lazy smoothing with measurements.
+- Invalidate/drop cached `playbackPoints` after crop/restore; also consider FEAT-028's backup deep-copy cost, which copies the 4x array unless backups stop including it.
+- `smoothInterpolation` off does not need smoothed points for that playback session, but toggling it on later does; either compute lazily on toggle/prepare or warm in the background.
+- Verify exact output (lat/lng, time strings, copied properties) against the current implementation for valid timestamps, missing/invalid timestamps, tracks with fewer than 3 points, and subdivisions 2/4. Measure import time and retained point/memory counts via playback metrics.
+
+#### Alternatives Considered (optional)
+- Move smoothing to a Web Worker: avoids main-thread work but adds worker lifecycle and structured-clone/copy cost for large point arrays; likely overkill for the timestamp-only win.
+- Keep eager smoothing but only optimise timestamps: simpler and safe; chosen as phase one, with lazy loading evaluated by impact.
+- Disable smoothing entirely: changes playback behavior; rejected.
+
+#### Related Issues
+FEAT-006, FEAT-028, FEAT-030, FEAT-031
+
+#### Notes
+Static review identified ~3 `Date` constructions per generated point; exact multiplier depends on path and whether timestamps are valid. Coordinate missing/invalid timestamp semantics with FEAT-030 rather than changing them implicitly here.
+```
+```markdown
+### [FEAT-039] Cache lap segments and cumulative distances across analysis and playback
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/utils/trackSegments.js`, `js/analysis/analyzer.js`, `js/playback/playbackManager.js`, `js/map/lineManager.js`, `js/gpx/cropper.js`
+
+#### Summary
+`getTrackSegments()` is called by both analysis (`getVisibleTracks`) and playback (`prepareTracksForPlayback`), and each call runs `findTrackLaps()` then clones every selected point into fresh objects via `createTrackSegmentPoints()`. Analysis and playback then each compute cumulative haversine distances for the same lap points. Cache the segmentation and distances by track/line state and share them.
+
+#### Detailed Description
+Add a small cache layer around lap segmentation keyed by the original track point data and the current start/finish line geometry/revision. Each cached entry returns the lap metadata, normalised segment points, and precomputed cumulative distances `analysisDistances`.
+
+Consumers:
+- `calculateTrackAnalysis()` obtains baseline/comparison distances from the cache instead of calling `calculateCumulativeDistances()` again.
+- `prepareTracksForPlayback()` reuses the same `analysisDistances` for lap metadata and playback-side chart scaling.
+- Cached arrays are treated as read-only so sharing does not let one consumer mutate another's data.
+
+For a second-phase optimization, avoid cloning every point into a new object by representing a lap segment as source-index ranges plus optional interpolated start/end points, with helpers for consumers that need `.points`; otherwise cache the single cloned array for the current line state.
+
+#### Technical Considerations
+- Invalidation is the main risk: the line manager must expose a line revision or immutable geometry snapshot (endpoints/line objects may change during drags without being replaced), and cropping/restoring/removing files must invalidate or be tied to track point-array identity. If crop mutates point arrays in place, add an explicit invalidation hook rather than relying only on identity.
+- Keep the cache bounded: one entry per track for the current line state (or clear entries on line change/crop) so repeated line edits do not retain unbounded point arrays.
+- Do not cache file visibility or baseline selection in this layer; those change more often and do not affect geometry, though analysis still filters visible tracks.
+- Standalone cropped lap files bypass `getTrackSegments()`; their per-track cumulative distance can use a separate point-array cache if beneficial.
+- Test lap counts and boundaries for start-only, finish-only, both, multiple crossings, collinear cases, interpolated endpoints, line drag then analysis/playback, crop/undo, and file removal. Measure analysis refresh and playback preparation time with long/multi-track GPX files.
+
+#### Alternatives Considered (optional)
+- Only cache `calculateCumulativeDistances()` by point-array `WeakMap`: helps after a segment array is reused but still repeats `findTrackLaps()` and point cloning on every call; a segmentation cache addresses both.
+- Recompute on every refresh: simple but multiplies O(points) intersection scanning, object allocation, and haversine work across every line edit/crop/playback start.
+
+#### Related Issues
+FEAT-006, FEAT-028, FEAT-036
+
+#### Notes
+Medium effort/risk because correctness depends on cache invalidation; strongest payoff on long tracks and repeated analysis refreshes.
+```
+```markdown
+### [FEAT-040] Use a monotonic sweep for time-difference sampling
+
+- **Status:** Proposed
+- **Priority:** P3
+- **Component/Area:** `js/analysis/analyzer.js`
+
+#### Summary
+`calculateTimeDifferences()` samples 100 distances and calls `interpolateTimeAtDistance()` for each sample. That function always scans cumulative distances from index 1 and constructs `Date` objects to parse both segment endpoint timestamps on every hit, producing O(samples × points) work per comparison track. Sample distances are increasing, so a single forward segment pointer and pre-parsed timestamps reduce this to O(points + samples).
+
+#### Detailed Description
+- Precompute numeric timestamp arrays for the baseline and comparison segment points once per analysis run (or alongside cached segment distances from FEAT-039), treating missing/unparseable times as `null`/`NaN` per BUG-021 semantics.
+- Replace the per-sample scan in `interpolateTimeAtDistance()` with a monotonic sweep across the increasing sample targets: keep a segment index, advance it to the first segment whose cumulative distance is `>= targetDistance`, and interpolate with the same formula.
+- Preserve all existing contracts: `targetDistance === 0` returns the first point's parsed time; non-finite/negative targets return `null`; zero-span or missing/invalid endpoint times on the target segment return `null` without falling through; beyond-end returns `null` (BUG-033); duplicate distances resolve to the first matching segment; the normalization in `calculateTimeDifferences()` stays unchanged.
+
+#### Technical Considerations
+- The sweep state must handle repeated sample targets that can result from floating-point accumulation in `dist += sampleInterval`; for equal targets it must keep resolving to the same first matching segment. Cumulative distances are non-decreasing because haversine distances are non-negative, so a forward-only pointer is valid.
+- Return `null` for a sample with invalid timestamps without corrupting the segment pointer for subsequent samples; advance the pointer only based on distance thresholds.
+- If invalid-time samples are common, consider whether precomputed `null` timestamps can short-circuit without extra parsing; do not alter the sample-skipping behavior in `calculateTimeDifferences()`.
+- Extend/retain the existing BUG-033 33-case verification harness and add large synthetic-track benchmarks to measure analysis time before/after.
+- Avoid coupling to playback-track arrays: analysis operates on segment point arrays from `getTrackSegments()`, so the numeric time cache belongs with those segment results.
+
+#### Alternatives Considered (optional)
+- Binary search each sample (`O(samples log points)`): simpler to reason about independently per sample, but more work per sample and still needs pre-parsed timestamps; the monotonic sweep is straightforward given sorted targets.
+- Cache only interpolation results by target distance: little benefit because each target is unique and each analysis run recomputes it.
+
+#### Related Issues
+BUG-021, BUG-033, FEAT-006, FEAT-039
+
+#### Notes
+Static review indicates moderate analysis-time savings, most noticeable with many comparisons or long tracks; keeping the existing interpolation contract tests is essential.
+```
 ## In Progress
 
 <!-- Move features here when working on them, keeping their full history -->
