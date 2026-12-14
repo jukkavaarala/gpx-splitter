@@ -105,14 +105,18 @@ export function showFileInfo(fileId, lapNumber, startLine, finishLine) {
     `;
     
     // Create modal
-    createModal(infoContent);
+    createModal(infoContent, displayName);
 }
+
+const modalStack = [];
 
 /**
  * Create and display a modal dialog
  * @param {string} content - HTML content for the modal
+ * @param {string} title - Accessible title for the modal
  */
-function createModal(content) {
+function createModal(content, title) {
+    const previousFocus = document.activeElement;
     const modal = document.createElement('div');
     modal.style.cssText = `
         position: fixed;
@@ -128,6 +132,10 @@ function createModal(content) {
     `;
     
     const modalContent = document.createElement('div');
+    modalContent.tabIndex = -1;
+    modalContent.setAttribute('role', 'dialog');
+    modalContent.setAttribute('aria-modal', 'true');
+    modalContent.setAttribute('aria-label', title || 'File information');
     modalContent.style.cssText = `
         background: white;
         padding: 20px;
@@ -137,28 +145,81 @@ function createModal(content) {
         max-height: 90%;
         overflow: auto;
     `;
-    
-    modalContent.innerHTML = content + `
-        <div style="text-align: right; margin-top: 20px;">
-            <button id="closeInfoModal" 
-                    style="padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
-                Close
-            </button>
-        </div>
-    `;
-    
+    modalContent.innerHTML = content;
+
+    const footer = document.createElement('div');
+    footer.style.cssText = 'text-align: right; margin-top: 20px;';
+
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.textContent = 'Close';
+    closeButton.style.cssText = 'padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;';
+    footer.appendChild(closeButton);
+    modalContent.appendChild(footer);
     modal.appendChild(modalContent);
     document.body.appendChild(modal);
-    
-    // Close button handler
-    document.getElementById('closeInfoModal').addEventListener('click', function() {
+
+    let closed = false;
+
+    const closeModal = () => {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', handleKeyDown);
+        const index = modalStack.indexOf(modal);
+        if (index !== -1) {
+            modalStack.splice(index, 1);
+        }
         modal.remove();
-    });
-    
+        if (previousFocus && typeof previousFocus.focus === 'function' &&
+            (typeof document.contains !== 'function' || document.contains(previousFocus))) {
+            previousFocus.focus();
+        }
+    };
+
+    const handleKeyDown = (event) => {
+        if (modalStack[modalStack.length - 1] !== modal) return;
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeModal();
+            return;
+        }
+
+        if (event.key !== 'Tab') return;
+
+        const focusable = Array.from(modalContent.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ));
+        if (focusable.length === 0) {
+            event.preventDefault();
+            modalContent.focus();
+            return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!modalContent.contains(document.activeElement)) {
+            event.preventDefault();
+            first.focus();
+        } else if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    };
+
+    modalStack.push(modal);
+    document.addEventListener('keydown', handleKeyDown);
+    closeButton.addEventListener('click', closeModal);
+
     // Click outside to close
     modal.addEventListener('click', function(e) {
         if (e.target === modal) {
-            modal.remove();
+            closeModal();
         }
     });
+
+    closeButton.focus();
 }

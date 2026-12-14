@@ -94,35 +94,6 @@ Rescale `startTime`/`pausedTime` (or equivalently the elapsed) when speed change
 None
 ```
 ```markdown
-### [BUG-028] File-info modal: duplicated `closeInfoModal` id — visible modal's Close is dead
-
-- **Status:** Open
-- **Severity:** Medium
-- **Priority:** P3
-- **Component/Area:** `js/ui/fileInfo.js` (`createModal`)
-- **Environment:** All browsers
-
-#### Description
-Every `showFileInfo` appends a new overlay with `<button id="closeInfoModal">`. `document.getElementById('closeInfoModal')` returns the *first* modal's button, so the click listener is attached to the oldest modal's button, not the new one. Clicking the top modal's own Close does nothing; clicking the (hidden) bottom modal's Close removes the top modal. No Escape-to-close, no `role="dialog"`/`aria-modal`, no focus management or focus return.
-
-#### Steps to Reproduce
-1. Open info for file A.
-2. Open info for file B without closing A.
-3. Click B's Close.
-
-#### Expected Behavior
-B closes.
-
-#### Actual Behavior
-Nothing happens.
-
-#### Proposed Fix
-Use a unique id (or a ref), add `role="dialog"`/`aria-modal`, Escape-to-close, and focus management.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-029] Distinct base names collide on `safeId` — duplicate ids and wrong toggle target
 
 - **Status:** Open
@@ -2188,6 +2159,35 @@ Increment `loadedCount` (or count completion) in the alert/catch paths too.
 
 #### Resolution
 `setupFileUploadHandlers` (at `js/events/eventHandlers.js`) now defines a `markLoaded()` helper that increments `loadedCount` and, when it reaches `files.length`, calls `refreshUI()` and opens the file list panel. `markLoaded()` is called in every path: after `addGpxFile` succeeds (try), after the parse-failure alert (catch), after the invalid-file alert (else), and from new `reader.onerror` and `reader.onabort` handlers, which alert/console.error and still count the file as completed. So `loadedCount === files.length` becomes true even when a file fails to read, is aborted, is invalid, or fails to parse, and `refreshUI()` runs. Verified with a Node harness around the extracted real `setupFileUploadHandlers`: mixed valid/invalid, parse failure, read error, read abort, and all-invalid scenarios all reach `refreshUI()` and open the file list panel.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-028] File-info modal: duplicated `closeInfoModal` id — visible modal's Close is dead
+
+- **Status:** Fixed
+- **Severity:** Medium
+- **Priority:** P3
+- **Component/Area:** `js/ui/fileInfo.js` (`createModal`)
+- **Environment:** All browsers
+
+#### Description
+Every `showFileInfo` appends a new overlay with `<button id="closeInfoModal">`. `document.getElementById('closeInfoModal')` returns the *first* modal's button, so the click listener is attached to the oldest modal's button, not the new one. Clicking the top modal's own Close does nothing; clicking the (hidden) bottom modal's Close removes the top modal. No Escape-to-close, no `role="dialog"`/`aria-modal`, no focus management or focus return.
+
+#### Steps to Reproduce
+1. Open info for file A.
+2. Open info for file B without closing A.
+3. Click B's Close.
+
+#### Expected Behavior
+B closes.
+
+#### Actual Behavior
+Nothing happens.
+
+#### Resolution
+`createModal` (at `js/ui/fileInfo.js`) no longer embeds a shared `id="closeInfoModal"`; it creates the Close button with `document.createElement('button')` and binds the close handler directly to that button reference, so each modal's Close closes its own modal. Each modal's content container is marked `role="dialog"` and `aria-modal="true"` with an `aria-label` from the file display name (fallback `File information`). Opening a modal moves focus to its Close button; closing via button, backdrop click, or Escape removes the modal and its keydown listener and restores focus to the previously focused element. Open modals are tracked in a stack so only the topmost handles Escape and Tab; Tab/Shift+Tab are trapped within the modal's focusable elements. Verified with a Node smoke harness around the extracted real `createModal` (12/12 PASS): stacked modals, clicking top Close removes only the top modal, focus moves to the new modal and returns to the previous modal's Close then the original opener, Escape closes top only and prevents default, Tab trapping, inside click ignored, backdrop click closes, duplicate Close click is a no-op, and keydown listeners are removed on close.
 
 #### Related Issues
 None
