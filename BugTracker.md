@@ -998,34 +998,6 @@ Validate that the timestamp actually parses (`Number.isFinite(Date.parse(time))`
 None
 ```
 ```markdown
-### [BUG-062] Stop leaves the progress bar/slider/text stale
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/events/eventHandlers.js` (`stopPlayback`)
-- **Environment:** All browsers
-
-#### Description
-`stopPlayback()` resets state but never resets `progressFill.style.width`, `progressSlider.value`, or `progressText`. After Stop the progress bar/slider remain at their last value and the text still describes the previous playback.
-
-#### Steps to Reproduce
-1. Start playback, let the progress reach ~50%.
-2. Press Stop.
-
-#### Expected Behavior
-Progress UI resets to 0%.
-
-#### Actual Behavior
-Progress UI shows the last value.
-
-#### Proposed Fix
-Reset the progress UI in `stopPlayback`.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-063] Unguarded `position.lat` in the first-point branch
 
 - **Status:** Open
@@ -2188,6 +2160,34 @@ Line disappears.
 
 #### Resolution
 `createGpxLayers` (at `js/gpx/fileManager.js`) now checks `track.points[0].elevation != null` instead of truthiness, so sea-level elevation `0` renders `Start Elevation: 0m` while `null`/`undefined` still omit the line. Verified with a Node smoke harness around the extracted real `createGpxLayers`: 0 and 12.5 shown, null/undefined hidden (4/4 PASS).
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-062] Stop leaves the progress bar/slider/text stale
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/events/eventHandlers.js` (`stopPlayback`)
+- **Environment:** All browsers
+
+#### Description
+`stopPlayback()` resets state but never resets `progressFill.style.width`, `progressSlider.value`, or `progressText`. After Stop the progress bar/slider remain at their last value and the text still describes the previous playback.
+
+#### Steps to Reproduce
+1. Start playback, let the progress reach ~50%.
+2. Press Stop.
+
+#### Expected Behavior
+Progress UI resets to 0%.
+
+#### Actual Behavior
+Progress UI shows the last value.
+
+#### Resolution
+`stopPlayback` (at `js/events/eventHandlers.js`) now resets the progress UI after `resetPlaybackState()` and `updatePlaybackProgress()`, setting `progressFill.style.width = '0%'`, `progressSlider.value = 0`, and `progressText.textContent = '0 / 0 points'` when those elements exist. Verified with a Node syntax check and smoke harness around the extracted real `stopPlayback` (10/10 PASS): state/marker cleanup, call order, all three progress elements reset, and missing elements do not throw.
 
 #### Related Issues
 None

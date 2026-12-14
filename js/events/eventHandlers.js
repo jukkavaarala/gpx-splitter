@@ -742,6 +742,13 @@ function stopPlayback() {
     resetPlaybackState();
     updatePlaybackControls('stopped');
     updatePlaybackProgress();
+
+    const progressFill = document.getElementById('progressFill');
+    const progressSlider = document.getElementById('progressSlider');
+    const progressText = document.getElementById('progressText');
+    if (progressFill) progressFill.style.width = '0%';
+    if (progressSlider) progressSlider.value = 0;
+    if (progressText) progressText.textContent = '0 / 0 points';
 }
 
 /**
