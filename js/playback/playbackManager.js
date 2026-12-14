@@ -62,6 +62,10 @@ export function prepareTracksForPlayback(startLine, finishLine) {
                             analysisDistances: calculateCumulativeDistances(lap.points),
                             isComplete: false,
                             marker: null,
+                            markerPointIndex: -1,
+                            markerUsingInterpolatedStart: false,
+                            markerLat: null,
+                            markerLng: null,
                             startTime: null,
                             trackStartTime: null,
                             pausedTime: 0,
@@ -90,7 +94,7 @@ export function prepareTracksForPlayback(startLine, finishLine) {
 /**
  * Update track position during playback
  * @param {Object} track - Track object
- * @returns {Object} Current position {lat, lng}
+ * @returns {Object|null} Reference to the current point or interpolated start
  */
 export function updateTrackPosition(track) {
     const currentPoint = track.points[track.currentPointIndex];
@@ -98,7 +102,17 @@ export function updateTrackPosition(track) {
     if (track.usingInterpolatedStart && track.interpolatedStart) {
         return track.interpolatedStart;
     }
-    return { lat: currentPoint.lat, lng: currentPoint.lng };
+    return currentPoint;
+}
+
+/**
+ * Invalidate cached marker popup state so the next draw refreshes it.
+ * Coordinates are kept so unchanged positions avoid redundant setLatLng calls.
+ * @param {Object} track - Track object
+ */
+function resetMarkerRenderState(track) {
+    track.markerPointIndex = -1;
+    track.markerUsingInterpolatedStart = false;
 }
 
 /**
@@ -171,6 +185,7 @@ export function seekPlaybackToDistance(targetDistance) {
         track.currentPosition = null;
         track.targetPosition = null;
         track.interpolationProgress = 0;
+        resetMarkerRenderState(track);
         if (targetProgress === 0 && track.interpolatedStart && track.hasStartLine) {
             track.usingInterpolatedStart = true;
         }
@@ -198,6 +213,7 @@ export function seekToPosition(percent) {
         track.currentPosition = null;
         track.targetPosition = null;
         track.interpolationProgress = 0;
+        resetMarkerRenderState(track);
         
         // Handle interpolated start position
         if (percent === 0 && track.interpolatedStart && track.hasStartLine) {
@@ -214,7 +230,8 @@ export function resetPlayback() {
         track.currentPointIndex = track.startIndex;
         track.isComplete = false;
         track.marker = null;
-        track.startTime = null;
+        resetMarkerRenderState(track);
+        track.startTime = null,
         track.trackStartTime = null;
         track.pausedTime = 0;
         track.usingInterpolatedStart = !!(track.interpolatedStart && track.hasStartLine);

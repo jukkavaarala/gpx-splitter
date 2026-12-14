@@ -187,15 +187,23 @@ function drawDataLines(ctx, analysisResult, padding, chartWidth, chartHeight, ma
  * Draw playback position markers on chart
  */
 export function drawPlaybackMarkers(chartData) {
-    if (!chartData || playbackState.tracks.length === 0) return;
+    if (!chartData) return;
     
     const { ctx, canvas, padding, chartWidth, chartHeight, maxDistance, analysisResult, zeroY, maxTimeDiff } = chartData;
     
     // Restore the static chart instead of redrawing every line, label, and legend.
     ctx.putImageData(chartData.baseImage, 0, 0);
-    
+
+    if (playbackState.tracks.length === 0) return;
+
+    ctx.lineWidth = 2;
+    ctx.font = '9px Arial';
+    ctx.textAlign = 'center';
+
     // Now draw the playback markers on top
     playbackState.tracks.forEach(track => {
+        const file = gpxFiles.get(track.fileId);
+        if (!file || !file.visible) return;
         if (track.currentPointIndex < track.startIndex || track.currentPointIndex > track.endIndex) return;
         
         const matchingTrack = chartData.trackLookup.get(track.analysisKey);
@@ -230,7 +238,6 @@ export function drawPlaybackMarkers(chartData) {
         const x = padding + (distanceKm / maxDistance) * chartWidth;
         
         ctx.strokeStyle = matchingTrack.color;
-        ctx.lineWidth = 2;
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(x, padding);
@@ -244,7 +251,6 @@ export function drawPlaybackMarkers(chartData) {
         ctx.arc(x, zeroY, 4, 0, 2 * Math.PI);
         ctx.fill();
         ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
         ctx.stroke();
         
         // Draw time difference text for comparison tracks
@@ -255,8 +261,6 @@ export function drawPlaybackMarkers(chartData) {
             );
             if (closestDiff) {
                 ctx.fillStyle = matchingTrack.color;
-                ctx.font = '9px Arial';
-                ctx.textAlign = 'center';
                 const timeText = (closestDiff.timeDifference >= 0 ? '+' : '') + 
                                closestDiff.timeDifference.toFixed(1) + 's';
                 ctx.fillText(timeText, x, padding - 5);

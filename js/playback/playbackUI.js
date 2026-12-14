@@ -4,7 +4,7 @@
  */
 
 import { playbackState, gpxFiles } from '../state.js';
-import { calculatePlaybackProgress } from './playbackManager.js';
+import { calculatePlaybackProgress, updateTrackPosition } from './playbackManager.js';
 import { escapeHtml } from '../utils/formatters.js';
 
 /**
@@ -19,7 +19,7 @@ export function createTrackPlaybackMarker(track, lat, lng, playbackLayer) {
     // Check if file is visible
     const file = gpxFiles.get(track.fileId);
     if (!file || !file.visible) {
-        if (track.marker) {
+        if (track.marker && playbackLayer.hasLayer(track.marker)) {
             playbackLayer.removeLayer(track.marker);
         }
         return null;
@@ -27,17 +27,20 @@ export function createTrackPlaybackMarker(track, lat, lng, playbackLayer) {
 
     // Reuse the Leaflet layer; recreating it forces DOM/SVG work on every frame.
     if (track.marker) {
-        track.marker.setLatLng([lat, lng]);
+        if (track.markerLat !== lat || track.markerLng !== lng) {
+            track.marker.setLatLng([lat, lng]);
+            track.markerLat = lat;
+            track.markerLng = lng;
+        }
         if (!playbackLayer.hasLayer(track.marker)) {
             playbackLayer.addLayer(track.marker);
         }
-        if (track.markerPointIndex === track.currentPointIndex) {
+        if (track.markerPointIndex === track.currentPointIndex &&
+            track.markerUsingInterpolatedStart === !!track.usingInterpolatedStart) {
             return track.marker;
         }
-    }
-    
-    // Create new marker
-    if (!track.marker) {
+    } else {
+        // Create new marker
         track.marker = L.circleMarker([lat, lng], {
             radius: 8,
             fillColor: track.color,
@@ -47,6 +50,8 @@ export function createTrackPlaybackMarker(track, lat, lng, playbackLayer) {
             fillOpacity: 0.9,
             className: 'playback-marker'
         }).addTo(playbackLayer);
+        track.markerLat = lat;
+        track.markerLng = lng;
     }
     
     // Add popup with current point info
@@ -81,6 +86,7 @@ export function createTrackPlaybackMarker(track, lat, lng, playbackLayer) {
         </div>
     `);
     track.markerPointIndex = track.currentPointIndex;
+    track.markerUsingInterpolatedStart = !!track.usingInterpolatedStart;
     
     return track.marker;
 }
@@ -238,6 +244,21 @@ export function updateMapViewForPlayback(map) {
 }
 
 /**
+ * Refresh all playback markers after a seek or explicit state change
+ * @param {L.LayerGroup} playbackLayer - Playback layer group
+ */
+export function refreshPlaybackMarkers(playbackLayer) {
+    if (!playbackLayer || playbackState.tracks.length === 0) return;
+
+    playbackState.tracks.forEach(track => {
+        const position = updateTrackPosition(track);
+        if (position) {
+            createTrackPlaybackMarker(track, position.lat, position.lng, playbackLayer);
+        }
+    });
+}
+
+/**
  * Update playback marker visibility based on file visibility
  * @param {L.LayerGroup} playbackLayer - Playback layer group
  */
@@ -245,22 +266,23 @@ export function updatePlaybackMarkerVisibility(playbackLayer) {
     if (!playbackState.isPlaying || playbackState.tracks.length === 0) {
         return;
     }
-    
+
     playbackState.tracks.forEach(track => {
         const file = gpxFiles.get(track.fileId);
         
-        if (track.marker) {
-            if (file && file.visible) {
-                // Ensure marker is on the map
-                if (!playbackLayer.hasLayer(track.marker)) {
-                    playbackLayer.addLayer(track.marker);
-                }
-            } else {
-                // Remove marker from map
-                if (playbackLayer.hasLayer(track.marker)) {
-                    playbackLayer.removeLayer(track.marker);
-                }
+        if (!file || !file.visible) {
+            // Remove marker from map
+            if (track.marker && playbackLayer.hasLayer(track.marker)) {
+                playbackLayer.removeLayer(track.marker);
             }
+            return;
+        }
+
+        const position = updateTrackPosition(track);
+        if (position) {
+            createTrackPlaybackMarker(track, position.lat, position.lng, playbackLayer);
+        } else if (track.marker && !playbackLayer.hasLayer(track.marker)) {
+            playbackLayer.addLayer(track.marker);
         }
     });
 }

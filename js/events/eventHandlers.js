@@ -20,7 +20,8 @@ import {
     showPlaybackControls,
     updateTrackCountInfo,
     updateMapViewForPlayback,
-    updatePlaybackMarkerVisibility
+    updatePlaybackMarkerVisibility,
+    refreshPlaybackMarkers
 } from '../playback/playbackUI.js';
 
 let map, lineManager, playbackLayer;
@@ -28,6 +29,7 @@ let currentAnalysisChart = null;
 let isUpdatingAnalysis = false;
 let playbackMetrics = null;
 let hasFittedInitialTrackBounds = false;
+let isPlaybackChartDirty = false;
 
 function startPlaybackMetrics(tracks) {
     playbackMetrics = {
@@ -61,6 +63,18 @@ function reportPlaybackMetrics() {
         'Smoothing multiplier': (metrics.playbackPoints / Math.max(1, metrics.sourcePoints)).toFixed(2)
     });
     playbackMetrics = null;
+}
+
+/**
+ * Redraw playback markers and clear the pending chart refresh flag
+ */
+function renderPlaybackChart() {
+    if (!currentAnalysisChart) {
+        isPlaybackChartDirty = false;
+        return;
+    }
+    drawPlaybackMarkers(currentAnalysisChart);
+    isPlaybackChartDirty = false;
 }
 
 /**
@@ -373,8 +387,10 @@ function setupFileListHandlers() {
     
     window.handleToggleFile = (fileId) => {
         toggleGpxFileVisibility(fileId, map);
+        isPlaybackChartDirty = true;
         refreshUI();
         updatePlaybackMarkerVisibility(playbackLayer);
+        if (isPlaybackChartDirty) renderPlaybackChart();
     };
     
     window.handleRemoveFile = (fileId) => {
@@ -382,7 +398,9 @@ function setupFileListHandlers() {
         // BUG-025: drop markers for removed file (file is gone from gpxFiles, so updatePlaybackMarkerVisibility removes them)
         updatePlaybackMarkerVisibility(playbackLayer);
         playbackState.tracks = playbackState.tracks.filter(track => track.fileId !== fileId);
+        isPlaybackChartDirty = true;
         refreshUI();
+        if (isPlaybackChartDirty) renderPlaybackChart();
     };
     
     window.toggleFileGroup = toggleFileGroup;
@@ -480,11 +498,9 @@ function setupPlaybackHandlers() {
     document.getElementById('progressSlider')?.addEventListener('input', function() {
         if (playbackState.tracks.length > 0) {
             seekToPosition(parseFloat(this.value));
+            refreshPlaybackMarkers(playbackLayer);
             updatePlaybackProgress();
-            
-            if (currentAnalysisChart) {
-                drawPlaybackMarkers(currentAnalysisChart);
-            }
+            renderPlaybackChart();
         }
     });
 }
@@ -523,7 +539,9 @@ function resizeAnalysisChart() {
     currentAnalysisChart = drawAnalysisChart(currentAnalysisChart.analysisResult, canvas);
 
     if (playbackState.tracks.length > 0) {
-        drawPlaybackMarkers(currentAnalysisChart);
+        renderPlaybackChart();
+    } else {
+        isPlaybackChartDirty = false;
     }
 }
 
@@ -577,11 +595,9 @@ function updateTrackAnalysis(isExplicit = true) {
                     const distance = handleChartClick(e, currentAnalysisChart);
                     if (distance !== null) {
                         seekPlaybackToDistance(distance);
+                        refreshPlaybackMarkers(playbackLayer);
                         updatePlaybackProgress();
-
-                        if (currentAnalysisChart) {
-                            drawPlaybackMarkers(currentAnalysisChart);
-                        }
+                        renderPlaybackChart();
                     }
                 });
                 canvas.hasClickListener = true;
@@ -591,8 +607,12 @@ function updateTrackAnalysis(isExplicit = true) {
 
         updateAnalysisStats(result);
 
-        if (currentAnalysisChart && playbackState.tracks.length > 0) {
-            drawPlaybackMarkers(currentAnalysisChart);
+        if (currentAnalysisChart) {
+            if (playbackState.tracks.length > 0) {
+                renderPlaybackChart();
+            } else {
+                isPlaybackChartDirty = false;
+            }
         }
     } catch (err) {
         showAnalysisError(`Analysis failed: ${err.message}`);
@@ -669,6 +689,7 @@ function startPlayback() {
     playbackState.isPlaying = true;
     playbackState.isPaused = false;
     playbackState.lastUpdateTime = Date.now();
+    isPlaybackChartDirty = true;
     startPlaybackMetrics(tracks);
     const smoothInterpolation = document.getElementById('smoothInterpolation');
     if (smoothInterpolation) smoothInterpolation.disabled = true;
@@ -745,6 +766,7 @@ function stopPlayback() {
     });
     
     resetPlaybackState();
+    renderPlaybackChart();
     updatePlaybackControls('stopped');
     updatePlaybackProgress();
 
@@ -788,11 +810,14 @@ function animatePlayback() {
     
     // Update tracks based on realtime timestamps
     let hasActiveMarkers = false;
+    let hasVisibleTrackMoved = false;
     
     const markerStart = performance.now();
     playbackState.tracks.forEach(track => {
         const file = gpxFiles.get(track.fileId);
         const isTrackVisible = file && file.visible;
+        const previousPointIndex = track.currentPointIndex;
+        const previousUsingInterpolatedStart = track.usingInterpolatedStart;
         
         if (!track.isComplete && track.currentPointIndex <= track.endIndex) {
             const currentPoint = track.points[track.currentPointIndex];
@@ -878,6 +903,12 @@ function animatePlayback() {
                 createTrackPlaybackMarker(track, position.lat, position.lng, playbackLayer);
             }
         }
+
+        const trackMoved = track.currentPointIndex !== previousPointIndex ||
+            track.usingInterpolatedStart !== previousUsingInterpolatedStart;
+        if (isTrackVisible && trackMoved) {
+            hasVisibleTrackMoved = true;
+        }
     });
     if (playbackMetrics) playbackMetrics.markerTime += performance.now() - markerStart;
     
@@ -888,9 +919,10 @@ function animatePlayback() {
     updateMapViewForPlayback(map);
     if (playbackMetrics) playbackMetrics.mapTime += performance.now() - mapStart;
     
-    if (currentAnalysisChart) {
+    if (currentAnalysisChart && (hasVisibleTrackMoved || isPlaybackChartDirty)) {
         const chartStart = performance.now();
         drawPlaybackMarkers(currentAnalysisChart);
+        isPlaybackChartDirty = false;
         if (playbackMetrics) playbackMetrics.chartTime += performance.now() - chartStart;
     }
     
