@@ -39,7 +39,7 @@ export function createGpxLayers(gpxData, color, fileName, map) {
                     <p><strong>File:</strong> ${escapeHtml(fileName)}</p>
                     <p><strong>Points:</strong> ${track.points.length}</p>
                     <p><strong>Segment:</strong> ${track.segment + 1}</p>
-                    ${track.points[0].elevation ? `<p><strong>Start Elevation:</strong> ${track.points[0].elevation}m</p>` : ''}
+                    ${track.points[0].elevation != null ? `<p><strong>Start Elevation:</strong> ${track.points[0].elevation}m</p>` : ''}
                 </div>
             `;
             polyline.bindPopup(popupContent);

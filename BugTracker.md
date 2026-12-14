@@ -939,33 +939,6 @@ Use `?? null` in the cropper.
 None
 ```
 ```markdown
-### [BUG-059] Start elevation `0` is hidden in the popup
-
-- **Status:** Open
-- **Severity:** Low
-- **Priority:** P4
-- **Component/Area:** `js/gpx/fileManager.js`
-- **Environment:** All browsers
-
-#### Description
-`${track.points[0].elevation ? ... : ''}` — sea-level elevation `0` is falsy and the "Start Elevation" line disappears.
-
-#### Steps to Reproduce
-1. Load a track starting at sea level.
-
-#### Expected Behavior
-Elevation 0 is shown.
-
-#### Actual Behavior
-Line disappears.
-
-#### Proposed Fix
-Use `!= null` instead of truthiness.
-
-#### Related Issues
-None
-```
-```markdown
 ### [BUG-060] Undo clears the baseline for uncropped files
 
 - **Status:** Open
@@ -2188,6 +2161,33 @@ Nothing happens.
 
 #### Resolution
 `createModal` (at `js/ui/fileInfo.js`) no longer embeds a shared `id="closeInfoModal"`; it creates the Close button with `document.createElement('button')` and binds the close handler directly to that button reference, so each modal's Close closes its own modal. Each modal's content container is marked `role="dialog"` and `aria-modal="true"` with an `aria-label` from the file display name (fallback `File information`). Opening a modal moves focus to its Close button; closing via button, backdrop click, or Escape removes the modal and its keydown listener and restores focus to the previously focused element. Open modals are tracked in a stack so only the topmost handles Escape and Tab; Tab/Shift+Tab are trapped within the modal's focusable elements. Verified with a Node smoke harness around the extracted real `createModal` (12/12 PASS): stacked modals, clicking top Close removes only the top modal, focus moves to the new modal and returns to the previous modal's Close then the original opener, Escape closes top only and prevents default, Tab trapping, inside click ignored, backdrop click closes, duplicate Close click is a no-op, and keydown listeners are removed on close.
+
+#### Related Issues
+None
+```
+```markdown
+### [BUG-059] Start elevation `0` is hidden in the popup
+
+- **Status:** Fixed
+- **Severity:** Low
+- **Priority:** P4
+- **Component/Area:** `js/gpx/fileManager.js`
+- **Environment:** All browsers
+
+#### Description
+`${track.points[0].elevation ? ... : ''}` — sea-level elevation `0` is falsy and the "Start Elevation" line disappears.
+
+#### Steps to Reproduce
+1. Load a track starting at sea level.
+
+#### Expected Behavior
+Elevation 0 is shown.
+
+#### Actual Behavior
+Line disappears.
+
+#### Resolution
+`createGpxLayers` (at `js/gpx/fileManager.js`) now checks `track.points[0].elevation != null` instead of truthiness, so sea-level elevation `0` renders `Start Elevation: 0m` while `null`/`undefined` still omit the line. Verified with a Node smoke harness around the extracted real `createGpxLayers`: 0 and 12.5 shown, null/undefined hidden (4/4 PASS).
 
 #### Related Issues
 None
