@@ -536,22 +536,25 @@ function updateTrackAnalysis(isExplicit = true) {
             return;
         }
 
-        // BUG-022: keep the stored baseline selection when it is unavailable
-        if (result.baseline.baselineFound) {
-            const baselineLapNumber = result.baseline.lapNumber ?? null;
+        // BUG-022: store the matched/default baseline, but keep the stored selection
+        // when an explicitly selected baseline is hidden or removed.
+        const baseline = result.baseline;
+        if (baseline.baselineFound || !baseline.baselineRequested) {
+            const baselineLapNumber = baseline.lapNumber ?? null;
             setBaselineSelection(
-                result.baseline.fileId,
-                result.baseline.trackIndex,
+                baseline.fileId,
+                baseline.trackIndex,
                 baselineLapNumber
             );
-        } else {
-            // Baseline file is hidden/removed: surface inline note, keep stored selection
-            showAnalysisInlineError('Baseline unavailable');
         }
         refreshUI();
 
         showAnalysisPanel();
         updateAnalysisInfo(result);
+        if (baseline.baselineRequested && !baseline.baselineFound) {
+            // Shown after updateAnalysisInfo so the notice is not cleared
+            showAnalysisInlineError('Baseline unavailable');
+        }
 
         const canvas = document.getElementById('differenceChart');
         if (canvas) {
